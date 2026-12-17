@@ -1,0 +1,38 @@
+# 다트와 플러터의 빌드 결과물
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+*.dill
+*.apk
+*.aab
+build/
+coverage/
+**/flutter/ephemeral/
+
+# 검증용 임시 파일
+.qa/
+test/.clicker_verify/
+
+# 네이티브 오디오 엔진과 실행 파일
+native/audio_engine/build*/
+.cxx/
+.externalNativeBuild/
+*.exe
+*.dll
+*.so
+*.dylib
+*.obj
+*.o
+*.pdb
+*.lib
+*.a
+
+# 개발 도구의 로컬 설정
+.idea/
+*.iml
+.vscode/
+.gradle/
+local.properties
+.DS_Store
+Thumbs.db

@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "codex-dev": {
+      "command": "uvx",
+      "args": [
+        "--with",
+        "mcp<2",
+        "codex-as-mcp@latest"
+      ],
+      "cwd": "C:/Users/user/Desktop/clicker",
+      "timeout": 600000
+    }
+  }
+}
