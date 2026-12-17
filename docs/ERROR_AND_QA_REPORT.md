@@ -1,0 +1,57 @@
+# Clicker 프로젝트 QA 검증 및 에러 리포트
+
+- **작성 일시**: 2026-12-18
+- **버전**: `v0.1.0` (MVP 코어 엔진 + Flutter 무대 UI + 로컬 DB 레이어)
+- **기준 기획서**: [개발요구문서 v1.3 (Google Docs)](https://docs.google.com/document/d/1K8z3d40AaZ2i9990e7SUkpb7kvw0j4ZUSYSMt0QIDV4/edit?tab=t.0) / [SPEC_DB_AND_AUDIO_ENGINE.md](./SPEC_DB_AND_AUDIO_ENGINE.md)
+- **검증 환경**: Windows 11 (x86_64), WinLibs GCC 16.2.0 + CMake + Ninja, Flutter/Dart SDK
+
+---
+
+## 1. 테스트 및 빌드 검증 요약
+
+| 검증 영역 | 실행 명령 / 대상 | 결과 | 상세 요약 |
+| --- | --- | --- | --- |
+| **C++17 엔진 빌드** | `cmake --build native/audio_engine/build` | ✅ **통과** | `clicker_audio_engine.dll`, `libclicker_audio_engine_static.a`, `clicker_engine_tests.exe` 경고/에러 0건 |
+| **C++17 오디오 QA 스위트** | `clicker_engine_tests.exe` (7개 항목) | ✅ **7/7 통과** | Zero-Drift 0.000ms, 지터 σ 0.0093ms, 클리핑 0건, 128 BPM 추정 오차 0.000 BPM |
+| **Flutter 정적 분석** | `flutter analyze` | ⚠️ **Info 1건** | 컴파일 에러 0건, 경고 0건, `info` 1건 (`unnecessary_import`) |
+| **Flutter 단위 테스트** | `flutter test` | ✅ **10/10 통과** | DB 5개 모델/CRUD/CASCADE/JSON 백업(6건) + IQR 탭 템포(4건) |
+| **Flutter 위젯 테스트** | `test/live_player_widget_test.dart` | ⏳ **미작성 (보류)** | Codex 계정 사용량 한도 도달(05:55 AM 리셋)로 후속 위임 대기 |
+| **Android APK 실기기 빌드** | Gradle + Android SDK/NDK + Oboe | ⏳ **환경 제약** | 로컬 PC에 Android SDK/NDK/JDK 미설치로 데스크톱 오프라인 백엔드로 대체 검증 |
+
+---
+
+## 2. C++17 오디오 엔진 실측 결과 상세
+
+| QA 항목 (PRD 6.2 기준) | 합격 기준 | 실측 결과 | 판정 |
+| --- | --- | --- | --- |
+| **60분 Zero-Drift (120.0 BPM)** | 누적 오차 ≤ ±1.0 ms | 누적 오차 `0.000000 ms`, 최대 위상 오차 `0.000000 ms` (7,201박) | ✅ PASS |
+| **60분 Zero-Drift (127.3 BPM)** | 누적 오차 ≤ ±1.0 ms | 누적 오차 `0.000000 ms`, 최대 위상 오차 `0.010408 ms` (7,639박) | ✅ PASS |
+| **10분 클릭 지터 (Jitter)** | σ < 0.2 ms, 최대 < 0.5 ms | σ = `0.009318 ms`, 최대 = `0.015073 ms` | ✅ PASS |
+| **3레이어 동시 믹싱 소프트 리미터** | 0dBFS 초과 클리핑 0건 | 제한 전 최대 `2.569878` → 제한 후 `0.995000`, 클리핑 `0건` | ✅ PASS |
+| **12키 Open 5th 패드 루프 경계** | 팝/클릭 노이즈 0건 | 12키 전수 경계 최대 1차 차분 `0.037286`, 2차 차분 `0.001705` | ✅ PASS |
+| **보이스 카운트인→정규 1박 전환** | 위상 오차 ≤ ±1.0 ms | 4/4(`0.0022ms`), 3/4(`0.0036ms`), 6/8(`0.0036ms`), 16/4(`0.0102ms`) | ✅ PASS |
+| **INTRO 페이드아웃 & 클릭 진입** | 위상 오차 0ms, DC 팝 0회 | 선형/등전력 진입 오차 `0.000000 ms` (`sync=0 frames`), 최대 DC 변화 `0.000065` | ✅ PASS |
+| **합성 128 BPM 자동 분석** | 오차 ≤ ±1.0 BPM | 48kHz: `128.000000 BPM` (신뢰도 `95.56%`), 44.1kHz: `128.000118 BPM` | ✅ PASS |
+| **SPSC Lock-Free 큐 무결성** | 손실/순서 역전 0건 | 5종 서브디비전 그리드 + 100,000회 전송 무결성 통과 | ✅ PASS |
+
+---
+
+## 3. 발견된 이슈 및 에러 트래킹 로그
+
+| ID | 심각도 | 영역 | 현상 및 원인 | 상태 | 조치 / 후속 계획 |
+| --- | --- | --- | --- | --- | --- |
+| **ERR-01** | High | MCP 연동 (`codex-dev`) | `codex-as-mcp@latest`가 `mcp 2.x`를 설치해 `ModuleNotFoundError: No module named 'mcp.server.fastmcp'`로 서버 기동 실패 | ✅ **해결됨** | `mcp_config.json` 및 `.gemini/settings.json`에 `"--with", "mcp<2"` 추가 후 정상 연결 검증 |
+| **ERR-02** | Medium | 개발 환경 (`flutter`) | 신규 설치된 Git이 기존 셸 PATH에 미반영되어 `flutter pub get`이 무한 대기 | ✅ **해결됨** | 실행 시 시스템/사용자 PATH 재로드 및 `--no-version-check` 적용으로 해결 |
+| **ERR-03** | Low | Flutter 정적 분석 | `lib/audio/player_controller.dart:4:8`에 불필요한 `import 'dart:typed_data';` (`unnecessary_import` info 1건) | ⏳ **대기** | Codex 사용량 리셋(05:55 AM) 후 `codex-dev`에 1줄 제거 위임 예정 |
+| **ERR-04** | Medium | Flutter UI 테스트 | `test/live_player_widget_test.dart` 작성 위임 중 OpenAI Codex 계정 사용량 한도 도달(`Exit Code 1`) | ⏳ **대기** | Codex 사용량 리셋 후 UX-01~UX-05 위젯 테스트 추가 위임 예정 |
+| **ERR-05** | Info | Android 네이티브 QA | 로컬 PC에 Android SDK/NDK/JDK 미설치로 Android 실기기 Oboe(AAudio) 루프백 테스트 및 APK 빌드 미수행 | ⏳ **환경 제약** | Android Studio / SDK / NDK 설치 후 `android/app/src/main/cpp/CMakeLists.txt` 기반 빌드 및 Phase 4 실기기 QA 진행 필요 |
+
+---
+
+## 4. 버전 관리 이력
+
+- **`v0.1.0`**:
+  - 기획서 v1.3 명세 동기화 (`docs/SPEC_DB_AND_AUDIO_ENGINE.md`)
+  - C++17 Zero-Drift 3레이어 오디오 엔진, Lock-free SPSC 큐, 12키 Open 5th 패드, 보이스 카운트인, 소프트 리미터, INTRO 분석기, C ABI FFI, Android Oboe HAL, C++ QA 테스트 스위트
+  - Flutter Stage-Ready Dark 무대 UI (UX-01~UX-05), SQLite/Drift 호환 5테이블 스키마·리포지토리·FR-10 JSON 백업/복원, `dart:ffi` 브리지, IQR 탭 템포 계산기, Dart 단위 테스트
+  - QA 및 에러 리포트 (`docs/ERROR_AND_QA_REPORT.md`)
