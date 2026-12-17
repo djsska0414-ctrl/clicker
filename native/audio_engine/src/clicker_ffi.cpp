@@ -1,0 +1,163 @@
+#include "clicker_ffi.h"
+#include "audio_engine.h"
+#include "intro_analyzer.h"
+
+#include <cmath>
+
+struct ClickerEngine {
+    explicit ClickerEngine(const ClickerEngineConfig& config) : engine(config) {}
+    clicker::AudioEngine engine;
+};
+
+namespace {
+// 메모리 할당과 백엔드 초기화에서 발생한 예외가 C 경계를 넘지 않게 한다.
+template <typename F>
+int32_t guarded(F operation) noexcept {
+    try { return operation(); }
+    catch (...) { return CLICKER_INTERNAL_ERROR; }
+}
+
+bool flag(int32_t x) { return x == 0 || x == 1; }
+bool gain(float x) { return x >= 0 && x <= 1; }
+}
+
+extern "C" {
+ClickerEngineHandle clicker_engine_create(const ClickerEngineConfig* config) {
+    const ClickerEngineConfig defaults{48000, 192, 1};
+    const auto& c = config ? *config : defaults;
+    if (c.sample_rate < 8000 || c.sample_rate > 192000 || c.frames_per_burst < 1 ||
+        c.frames_per_burst > 65536 || !flag(c.use_offline_backend)) return nullptr;
+    try { return new ClickerEngine(c); }
+    catch (...) { return nullptr; }
+}
+
+void clicker_engine_destroy(ClickerEngineHandle h) { delete h; }
+
+int32_t clicker_engine_start(ClickerEngineHandle h) {
+    if (!h) return CLICKER_INVALID_ARGUMENT;
+    return guarded([&] { return h->engine.start(false); });
+}
+
+int32_t clicker_engine_stop(ClickerEngineHandle h) {
+    if (!h) return CLICKER_INVALID_ARGUMENT;
+    h->engine.stop();
+    return CLICKER_OK;
+}
+
+int32_t clicker_engine_set_bpm(ClickerEngineHandle h, double bpm) {
+    if (!h || !(bpm >= 20 && bpm <= 400)) return CLICKER_INVALID_ARGUMENT;
+    auto s = h->engine.settings();
+    s.bpm = bpm;
+    return h->engine.configure(s);
+}
+
+int32_t clicker_engine_set_time_signature(ClickerEngineHandle h, int32_t numerator,
+                                          int32_t denominator, const int32_t* levels, int32_t count) {
+    if (!h || numerator < 1 || numerator > 16 || denominator < 1 || denominator > 32 ||
+        (denominator & (denominator - 1)) || count < 0 || count > numerator || (count && !levels))
+        return CLICKER_INVALID_ARGUMENT;
+    auto s = h->engine.settings();
+    s.numerator = numerator;
+    s.denominator = denominator;
+    s.accents.fill(0);
+    s.accents[0] = 2;
+    for (int32_t i = 0; i < count; ++i) {
+        if (levels[i] < 0 || levels[i] > 2) return CLICKER_INVALID_ARGUMENT;
+        s.accents[i] = levels[i];
+    }
+    return h->engine.configure(s);
+}
+
+int32_t clicker_engine_set_subdivision(ClickerEngineHandle h, int32_t type) {
+    if (!h || type < 0 || type > 4) return CLICKER_INVALID_ARGUMENT;
+    auto s = h->engine.settings();
+    s.subdivision = type;
+    return h->engine.configure(s);
+}
+
+int32_t clicker_engine_set_volumes(ClickerEngineHandle h, float click, float subdiv,
+                                  float pad, float voice, float intro) {
+    if (!h || !gain(click) || !gain(subdiv) || !gain(pad) || !gain(voice) || !gain(intro))
+        return CLICKER_INVALID_ARGUMENT;
+    auto s = h->engine.settings();
+    s.click = click;
+    s.subdiv = subdiv;
+    s.pad = pad;
+    s.voice = voice;
+    s.intro = intro;
+    return h->engine.configure(s);
+}
+
+int32_t clicker_engine_set_pad_config(ClickerEngineHandle h, int32_t key, int32_t enabled, int32_t mode) {
+    if (!h || key < 0 || key > 11 || !flag(enabled) || !flag(mode)) return CLICKER_INVALID_ARGUMENT;
+    auto s = h->engine.settings();
+    s.key = key;
+    s.sustain = mode != 0;
+    s.padEnabled = enabled != 0;
+    ++s.padRevision;
+    return h->engine.configure(s);
+}
+
+int32_t clicker_engine_toggle_pad(ClickerEngineHandle h, int32_t active) {
+    if (!h || !flag(active)) return CLICKER_INVALID_ARGUMENT;
+    auto s = h->engine.settings();
+    s.padEnabled = active != 0;
+    ++s.padRevision;
+    return h->engine.configure(s);
+}
+
+int32_t clicker_engine_set_count_in_config(ClickerEngineHandle h, int32_t bars, int32_t withClick) {
+    if (!h || bars < 0 || bars > 2 || !flag(withClick)) return CLICKER_INVALID_ARGUMENT;
+    auto s = h->engine.settings();
+    s.bars = bars;
+    s.withClick = withClick != 0;
+    return h->engine.configure(s);
+}
+
+int32_t clicker_engine_load_intro_pcm(ClickerEngineHandle h, const float* pcm, int32_t frames,
+                                     int32_t rate, double start, double duration, double entry,
+                                     double offset, int32_t equalPower) {
+    if (!h || !flag(equalPower)) return CLICKER_INVALID_ARGUMENT;
+    return guarded([&] { return h->engine.loadIntro(pcm, frames, rate, start, duration, entry,
+                                                    offset, equalPower != 0); });
+}
+
+int32_t clicker_engine_clear_intro(ClickerEngineHandle h) {
+    return h ? h->engine.clearIntro() : CLICKER_INVALID_ARGUMENT;
+}
+
+int32_t clicker_engine_preview_intro_transition(ClickerEngineHandle h) {
+    if (!h) return CLICKER_INVALID_ARGUMENT;
+    return guarded([&] { return h->engine.previewIntroTransition(); });
+}
+
+int32_t clicker_engine_load_click_pcm(ClickerEngineHandle h, int32_t accent,
+                                      const float* pcm, int32_t frames) {
+    if (!h) return CLICKER_INVALID_ARGUMENT;
+    return guarded([&] { return h->engine.loadShot(false, accent, pcm, frames); });
+}
+
+int32_t clicker_engine_load_voice_pcm(ClickerEngineHandle h, int32_t beat,
+                                      const float* pcm, int32_t frames) {
+    if (!h || beat < 1 || beat > 16) return CLICKER_INVALID_ARGUMENT;
+    return guarded([&] { return h->engine.loadShot(true, beat - 1, pcm, frames); });
+}
+
+int32_t clicker_engine_poll_beat_events(ClickerEngineHandle h, ClickerBeatEvent* events, int32_t capacity) {
+    if (!h || capacity < 0 || (capacity && !events)) return CLICKER_INVALID_ARGUMENT;
+    return h->engine.poll(events, capacity);
+}
+
+int32_t clicker_analyze_intro_pcm(const float* pcm, int32_t frames, int32_t rate,
+                                  ClickerIntroAnalysisResult* out) {
+    if (!pcm || !out || rate < 8000 || rate > 384000 || frames < rate)
+        return CLICKER_INVALID_ARGUMENT;
+    *out = {};
+    return guarded([&] { return clicker::analyzeIntro(pcm, frames, rate, *out); });
+}
+
+int32_t clicker_engine_render_offline(ClickerEngineHandle h, float* out, int32_t frames) {
+    if (!h || !out || frames <= 0 || frames > INT32_MAX / 2) return CLICKER_INVALID_ARGUMENT;
+    return h->engine.renderOffline(out, frames);
+}
+}
