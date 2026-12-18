@@ -92,10 +92,22 @@ int32_t clicker_engine_set_pad_config(ClickerEngineHandle h, int32_t key, int32_
     if (!h || key < 0 || key > 11 || !flag(enabled) || !flag(mode)) return CLICKER_INVALID_ARGUMENT;
     auto s = h->engine.settings();
     s.key = key;
-    s.sustain = mode != 0;
+    if (mode == 1) s.sustainBeats = -1;
+    else if (s.sustainBeats < 0) s.sustainBeats = 0;
     s.padEnabled = enabled != 0;
     ++s.padRevision;
     return h->engine.configure(s);
+}
+
+int32_t clicker_engine_load_pad_pcm(ClickerEngineHandle* handle, int32_t key,
+                                    const float* mono, int32_t frames) {
+    if (!handle || !*handle) return CLICKER_INVALID_ARGUMENT;
+    return guarded([&] { return (*handle)->engine.loadPadPcm(key, mono, frames); });
+}
+
+int32_t clicker_engine_set_pad_sustain_beats(ClickerEngineHandle* handle, int32_t beats) {
+    if (!handle || !*handle) return CLICKER_INVALID_ARGUMENT;
+    return (*handle)->engine.setPadSustainBeats(beats);
 }
 
 int32_t clicker_engine_toggle_pad(ClickerEngineHandle h, int32_t active) {

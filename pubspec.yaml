@@ -19,6 +19,11 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/audio/clicks/
+    - assets/audio/pads/
+    - assets/audio/voice_en_male/
+    - assets/audio/voice_en_female/
   fonts:
     - family: Pretendard
       fonts:

@@ -74,6 +74,11 @@ CLICKER_API int32_t clicker_engine_set_volumes(
 /* 키는 도부터 반음 순서, 지속 모드는 0 자동 감쇠, 1 지속이다. */
 CLICKER_API int32_t clicker_engine_set_pad_config(
     ClickerEngineHandle handle, int32_t key_index_0_to_11, int32_t enabled, int32_t sustain_mode);
+/* 두 함수는 생성한 핸들의 주소를 받는다. 정지 중에 엔진 샘플레이트의 모노 루프를 복사한다. */
+CLICKER_API int32_t clicker_engine_load_pad_pcm(
+    ClickerEngineHandle* handle, int32_t key_index_0_to_11, const float* mono_pcm, int32_t frame_count);
+/* 음수는 계속 유지한다. 0은 정규 첫 박에서, 양수는 해당 박 수가 지난 뒤 1.5초간 감쇠한다. */
+CLICKER_API int32_t clicker_engine_set_pad_sustain_beats(ClickerEngineHandle* handle, int32_t sustain_beats);
 CLICKER_API int32_t clicker_engine_toggle_pad(ClickerEngineHandle handle, int32_t active);
 CLICKER_API int32_t clicker_engine_set_count_in_config(
     ClickerEngineHandle handle, int32_t bars, int32_t with_click);

@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
 import '../data/models/clicker_models.dart';
 import '../data/repositories/clicker_repository.dart';
 import '../domain/tap_tempo_calculator.dart';
+import 'audio_asset_loader.dart';
 import 'audio_engine_adapter.dart';
 import 'background_playback_bridge.dart';
 
@@ -16,7 +16,9 @@ class PlayerController extends ChangeNotifier {
     AudioEngineAdapter? engine,
     Clock? clock,
     BackgroundPlaybackBridge? backgroundBridge,
-  }) : _ownsEngine = engine == null,
+    bool initialPerformanceMode = false,
+  }) : performanceMode = initialPerformanceMode,
+       _ownsEngine = engine == null,
        _backgroundBridge =
            backgroundBridge ?? MethodChannelBackgroundPlaybackBridge(),
        tempo = TapTempoCalculator(clock: clock) {
@@ -33,7 +35,28 @@ class PlayerController extends ChangeNotifier {
   bool? _wakeLock;
   late AudioEngineAdapter engine;
   StreamSubscription<BeatEventData>? _subscription;
-  Preset? current;
+
+  bool performanceMode;
+  Preset? _stagePreset;
+  Preset _freePreset = Preset(
+    id: 'free',
+    setlistId: '',
+    title: '기본 모드',
+    bpm: 112.0,
+    numerator: 4,
+    denominator: 4,
+    key: 'C',
+    countInBars: 1,
+    padEnabled: false,
+    padVolume: 0.85,
+    padSustainBeats: 0,
+  );
+  Preset? get current => performanceMode ? _stagePreset : _freePreset;
+
+  Future<void>? _assetsReady;
+  bool _disposed = false;
+  String? _sound;
+  String? _voicePack;
   BeatEventData? beat;
   bool locked = false;
   bool loading = false;
@@ -42,65 +65,107 @@ class PlayerController extends ChangeNotifier {
   String? warning;
   Timer? _pulse;
   Timer? _tapPulse;
-  int _generation=0;
+  int _generation = 0;
   late int _buffer;
-  AppSettings get settings=>repository.settings ?? const AppSettings();
-  bool get playing=>engine.isPlaying;
-  List<Preset> get songs => current==null ? [] : repository.presetsFor(current!.setlistId);
-  int get index=>songs.indexWhere((p)=>p.id==current?.id);
+
+  AppSettings get settings => repository.settings ?? const AppSettings();
+  bool get playing => engine.isPlaying;
+  List<Preset> get songs => !performanceMode || _stagePreset == null
+      ? const []
+      : repository.presetsFor(_stagePreset!.setlistId);
+  int get index => songs.indexWhere((p) => p.id == current?.id);
   bool get padOn => playing ? engine.isPadActive : (current?.padEnabled ?? false);
 
-  AudioEngineAdapter _newEngine() => Platform.environment.containsKey('FLUTTER_TEST')
-    ? SimulatedAudioEngineAdapter() : AudioEngineAdapter.create(framesPerBurst:settings.bufferSize);
+  AudioEngineAdapter _newEngine() =>
+      Platform.environment.containsKey('FLUTTER_TEST')
+          ? SimulatedAudioEngineAdapter()
+          : AudioEngineAdapter.create(framesPerBurst: settings.bufferSize);
 
   void _connect(AudioEngineAdapter next) {
-    engine=next;
-    _buffer=settings.bufferSize;
-    _subscription=next.beatEvents.listen((event) {
-      if(!playing || !identical(engine,next)) return;
-      beat=event;
-      flashing=settings.visualFlash;
+    engine = next;
+    _assetsReady = null;
+    _sound = _voicePack = null;
+    _buffer = settings.bufferSize;
+    _subscription = next.beatEvents.listen((event) {
+      if (!playing || !identical(engine, next)) return;
+      beat = event;
+      flashing = settings.visualFlash;
       _pulse?.cancel();
-      if(flashing) _pulse=Timer(const Duration(milliseconds:75),(){
-        flashing=false;
-        notifyListeners();
-      });
+      if (flashing) {
+        _pulse = Timer(const Duration(milliseconds: 75), () {
+          flashing = false;
+          notifyListeners();
+        });
+      }
       notifyListeners();
-    },onError:(Object error) {
-      warning='오디오 출력을 확인해 주세요.';
+    }, onError: (Object error) {
+      warning = '오디오 출력을 확인해 주세요.';
       stop();
     });
   }
 
-  void refresh([Preset? selected]) {
+  Preset _withDefaults(Preset preset) {
+    final defaults = settings;
+    if (preset.sound == defaults.defaultSound &&
+        preset.voicePack == defaults.defaultVoicePack) {
+      return preset;
+    }
+    return preset.copyWith(
+      sound: defaults.defaultSound,
+      voicePack: defaults.defaultVoicePack,
+    );
+  }
+
+  void setPerformanceMode(bool enabled) {
+    if (locked || performanceMode == enabled) return;
+    final previous = current;
+    performanceMode = enabled;
+    _stagePreset = null;
+    _refresh(previous);
+  }
+
+  void refresh([Preset? selected]) => _refresh(current, selected);
+
+  void _refresh(Preset? previous, [Preset? selected]) {
     final wakeLock = settings.wakeLock;
     if (_wakeLock != wakeLock) {
       _wakeLock = wakeLock;
       unawaited(_backgroundBridge.setKeepScreenOn(wakeLock));
     }
 
-    final id = selected?.id ?? current?.id;
-    final song = (id == null ? null : repository.getPreset(id)) ??
-        repository.setlists.expand((s) => repository.presetsFor(s.id)).firstOrNull;
+    if (performanceMode) {
+      final id = selected?.id ?? _stagePreset?.id;
+      _stagePreset = (id == null ? null : repository.getPreset(id)) ??
+          repository.setlists
+              .expand((s) => repository.presetsFor(s.id))
+              .firstOrNull;
+    } else {
+      _freePreset = _withDefaults(_freePreset);
+    }
+    final song = current;
     final rebuildEngine = _ownsEngine && _buffer != settings.bufferSize;
-    if (!rebuildEngine && identical(song, current) && (playing || loading)) {
+    if (!rebuildEngine && identical(song, previous) && (playing || loading)) {
       notifyListeners();
       return;
     }
 
     // 곡 전환 중에는 오디오 엔진만 초기화하고 재생 서비스는 유지한다.
+    final resume = playing || loading || _serviceActive;
     _resetPlayback();
     if (rebuildEngine) {
       unawaited(_subscription?.cancel());
       engine.dispose();
       _connect(_newEngine());
     }
-    current = song;
     warning = null;
     tempo.reset();
-    if (_serviceActive && song != null) {
+    if (resume && song != null) {
       unawaited(_start(song));
       return;
+    }
+    if (song != null) {
+      engine.applyPreset(song);
+      unawaited(_prepareAssets(song));
     }
     _stopService();
     notifyListeners();
@@ -108,60 +173,177 @@ class PlayerController extends ChangeNotifier {
 
   void move(int delta) {
     final list = songs;
-    final to=index+delta;
-    if (locked || to<0 || to>=list.length) return;
+    final to = index + delta;
+    if (locked || to < 0 || to >= list.length) return;
     refresh(list[to]);
   }
 
   void toggleLock() {
-    locked=!locked;
+    locked = !locked;
     tempo.reset();
     notifyListeners();
   }
 
   void _save(Preset value) {
     final previous = current;
-    repository.savePreset(value);
-    current = value;
-    if (playing && (previous?.bpm != value.bpm || previous?.title != value.title)) {
+    if (performanceMode) {
+      repository.savePreset(value);
+      _stagePreset = value;
+    } else {
+      _freePreset = _withDefaults(value);
+    }
+    if (previous?.sound != current?.sound ||
+        previous?.voicePack != current?.voicePack) {
+      _refresh(previous);
+      return;
+    }
+    if (playing &&
+        (previous?.bpm != value.bpm || previous?.title != value.title)) {
       _syncService(value);
     }
     notifyListeners();
   }
 
-  void changeBpm(double bpm) {
-    if(locked || current==null) return;
-    final value=TapTempoCalculator.normalizeBpm(bpm);
-    engine.setBpm(value);
-    _save(current!.copyWith(bpm:value));
+  Preset saveFreeModeToSetlist({
+    required String setlistId,
+    required String title,
+    String? overwritePresetId,
+  }) {
+    if (repository.getSetlist(setlistId) == null || title.trim().isEmpty) {
+      throw const FormatException('셋리스트와 곡 이름을 확인해 주세요.');
+    }
+    final original = overwritePresetId == null
+        ? null
+        : repository.getPreset(overwritePresetId);
+    if (overwritePresetId != null && original?.setlistId != setlistId) {
+      throw const FormatException('선택한 셋리스트에 덮어쓸 곡이 없습니다.');
+    }
+    final now = DateTime.now();
+    var id = original?.id ?? 'song-${now.microsecondsSinceEpoch}';
+    if (original == null) {
+      var suffix = 0;
+      while (repository.getPreset(id) != null) {
+        id = 'song-${now.microsecondsSinceEpoch}-${++suffix}';
+      }
+    }
+    final saved = _withDefaults(_freePreset).copyWith(
+      id: id,
+      setlistId: setlistId,
+      title: title.trim(),
+      sortOrder: original?.sortOrder ??
+          (repository.presetsFor(setlistId).lastOrNull?.sortOrder ?? -1) + 1,
+      createdAt: original?.createdAt ?? now.millisecondsSinceEpoch,
+      updatedAt: now.millisecondsSinceEpoch,
+    );
+    repository.savePreset(saved);
+    if (performanceMode &&
+        (_stagePreset == null || _stagePreset!.id == saved.id)) {
+      refresh(saved);
+    } else {
+      notifyListeners();
+    }
+    return saved;
   }
+
+  void adjustBpmByDial(int delta) {
+    final song = current;
+    if (song != null) changeBpm((song.bpm.round() + delta).toDouble());
+  }
+
+  void changeBpm(double bpm) {
+    final song = current;
+    if (locked || song == null) return;
+    final value = TapTempoCalculator.normalizeBpm(bpm);
+    engine.setBpm(value);
+    _save(song.copyWith(bpm: value));
+  }
+
   void tap() {
-    if(locked || current==null) return;
-    final value=tempo.tap();
-    tapping=true;
+    if (locked || current == null) return;
+    final value = tempo.tap();
+    tapping = true;
     _tapPulse?.cancel();
-    _tapPulse=Timer(const Duration(milliseconds:130),(){
-      tapping=false;
+    _tapPulse = Timer(const Duration(milliseconds: 130), () {
+      tapping = false;
       notifyListeners();
     });
-    if(value==null) {
+    if (value == null) {
       notifyListeners();
     } else {
       changeBpm(value);
     }
   }
+
   void togglePad() {
-    if(locked || current==null || current!.hasIntro) return;
-    final active=!padOn;
+    final song = current;
+    if (locked || song == null || song.hasIntro) return;
+    final active = !padOn;
     engine.togglePad(active);
-    _save(current!.copyWith(padEnabled:active));
+    _save(song.copyWith(padEnabled: active));
   }
+
+  void setKeyRoot(String key) {
+    final song = current;
+    final keyIndex = keys.indexOf(key);
+    if (locked || song == null || keyIndex < 0 || key == song.key) return;
+    engine.setPadConfig(
+      keyIndex: keyIndex,
+      enabled: song.padEnabled,
+      mode: song.padSustainMode,
+    );
+    _save(song.copyWith(key: key));
+  }
+
+  void _setVolumes(Preset song) {
+    engine.setVolumes(
+      click: song.clickVolume,
+      subdivision: song.subdivisionVolume,
+      pad: song.padVolume,
+      voice: song.voiceVolume,
+      intro: song.introVolume,
+    );
+  }
+
+  void setPadVolume(double volume) {
+    final song = current;
+    if (locked || song == null) return;
+    final next = song.copyWith(padVolume: volume.clamp(0.0, 1.0).toDouble());
+    _setVolumes(next);
+    _save(next);
+  }
+
+  void setPadSustainBeats(int beats) {
+    final song = current;
+    if (locked || song == null) return;
+    final next = song.copyWith(padSustainBeats: beats.clamp(-1, 32).toInt());
+    engine.setPadSustainBeats(next.padSustainBeats);
+    _save(next);
+  }
+
+  void toggleCountIn() {
+    final song = current;
+    if (locked || song == null) return;
+    final bars = song.countInBars == 0 ? 1 : 0;
+    engine.setCountInConfig(bars, withClick: song.countInWithClick);
+    _save(song.copyWith(countInBars: bars));
+  }
+
+  void cycleBeatAccent(int beatIndex) {
+    final song = current;
+    if (locked || song == null || beatIndex < 0 || beatIndex >= song.numerator) {
+      return;
+    }
+    final accents = song.accents.toList();
+    accents[beatIndex] = (accents[beatIndex] + 1) % 4;
+    engine.setTimeSignature(song.numerator, song.denominator, accents);
+    _save(song.copyWith(accents: accents));
+  }
+
   void setMeter(Preset next) {
-    if(locked || current?.id!=next.id) return;
-    engine.setTimeSignature(next.numerator,next.denominator,next.accents);
+    if (locked || current?.id != next.id) return;
+    engine.setTimeSignature(next.numerator, next.denominator, next.accents);
     engine.setSubdivision(next.subdivisionType);
-    engine.setVolumes(click:next.clickVolume,subdivision:next.subdivisionVolume,pad:next.padVolume,
-      intro:next.introVolume,voice:next.voicePack=='off'?0:next.voiceVolume);
+    _setVolumes(next);
     _save(next);
   }
 
@@ -180,25 +362,32 @@ class PlayerController extends ChangeNotifier {
     unawaited(_backgroundBridge.stopService());
   }
 
-  void _setSound(String sound) {
-    if(engine.isSimulated) return;
-    final hz=switch(sound){'bell'=>1350.0,'digital'=>970.0,_=>670.0};
-    final length=sound=='bell'?4800:1440;
-    for(var i=0;i<4;i++){
-      final frequency=hz*[.85,1.0,1.35,.68][i];
-      final volume=[.5,.75,.95,.45][i];
-      final data=Float32List(length);
-      for(var n=0;n<length;n++){
-        final phase=2*math.pi*frequency*n/48000;
-        final tone=switch(sound){
-          'bell'=>.7*math.sin(phase)+.3*math.sin(phase*2.4),
-          'digital'=>math.sin(phase),
-          _=>.65*math.sin(phase)+.35*math.sin(phase*1.68),
-        };
-        data[n]=tone*volume*math.exp(-7*n/length);
-      }
-      engine.loadClickPcm(i,data);
+  Future<void>? _prepareAssets(Preset song) {
+    final target = engine;
+    if (target is SimulatedAudioEngineAdapter) return null;
+    final previous = _assetsReady;
+    final clicks = _sound != song.sound;
+    final voices = _voicePack != song.voicePack;
+    if (!clicks && !voices) return previous;
+    _sound = song.sound;
+    _voicePack = song.voicePack;
+    bool active() => !_disposed && identical(engine, target) && !target.isPlaying;
+
+    // 이전 요청이 바뀐 음색을 덮어쓰지 않도록 같은 엔진의 교체 작업은 순서대로 처리한다.
+    Future<void> load() async {
+      if (previous != null) await previous;
+      if (!active()) return;
+      await Future.wait([
+        if (previous == null)
+          AudioAssetLoader.loadAllPads(target, isCurrent: active),
+        if (clicks)
+          AudioAssetLoader.loadClickSound(target, song.sound, isCurrent: active),
+        if (voices)
+          AudioAssetLoader.loadVoicePack(target, song.voicePack, isCurrent: active),
+      ]);
     }
+
+    return _assetsReady = load();
   }
 
   Future<void> togglePlay() async {
@@ -206,6 +395,7 @@ class PlayerController extends ChangeNotifier {
       stop();
       return;
     }
+    if (!performanceMode) _freePreset = _withDefaults(_freePreset);
     final song = current;
     if (song != null) await _start(song);
   }
@@ -216,13 +406,17 @@ class PlayerController extends ChangeNotifier {
     try {
       engine.clearIntro();
       engine.applyPreset(song);
-      _setSound(song.sound);
+      final ready = _prepareAssets(song);
       final asset = song.hasIntro
           ? repository.getIntroAsset(song.introAssetId!)
           : null;
-      if (asset != null) {
+      if (ready != null || asset != null) {
         loading = true;
         notifyListeners();
+        if (ready != null) await ready;
+        if (request != _generation) return;
+      }
+      if (asset != null) {
         try {
           await engine.loadIntro(asset, song);
         } on Exception {
@@ -262,6 +456,7 @@ class PlayerController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _generation++;
     _pulse?.cancel();
     _tapPulse?.cancel();

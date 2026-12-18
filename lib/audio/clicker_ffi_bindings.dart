@@ -69,6 +69,11 @@ typedef _ShotNative = Int32 Function(
   ClickerEngineHandle, Int32, Pointer<Float>, Int32,
 );
 typedef _Shot = int Function(ClickerEngineHandle, int, Pointer<Float>, int);
+// 패드 음원과 지속 박 수를 전달할 때만 핸들의 주소를 넘긴다.
+typedef _LoadPad = int Function(
+  Pointer<ClickerEngineHandle>, int, Pointer<Float>, int,
+);
+typedef _PadSustain = int Function(Pointer<ClickerEngineHandle>, int);
 typedef _Signature = int Function(
   ClickerEngineHandle, int, int, Pointer<Int32>, int,
 );
@@ -135,6 +140,10 @@ final class ClickerFfiBindings {
             int Function(ClickerEngineHandle, int, int, int)>(
           'clicker_engine_set_pad_config',
         ),
+        setPadSustainBeats = library.lookupFunction<
+            Int32 Function(Pointer<ClickerEngineHandle>, Int32), _PadSustain>(
+          'clicker_engine_set_pad_sustain_beats',
+        ),
         togglePad = library.lookupFunction<_OptionNative, _Option>(
           'clicker_engine_toggle_pad',
         ),
@@ -157,6 +166,9 @@ final class ClickerFfiBindings {
         loadClickPcm = library.lookupFunction<_ShotNative, _Shot>(
           'clicker_engine_load_click_pcm',
         ),
+        loadPadPcm = library.lookupFunction<
+            Int32 Function(Pointer<ClickerEngineHandle>, Int32, Pointer<Float>,
+                Int32), _LoadPad>('clicker_engine_load_pad_pcm'),
         loadVoicePcm = library.lookupFunction<_ShotNative, _Shot>(
           'clicker_engine_load_voice_pcm',
         ),
@@ -183,12 +195,14 @@ final class ClickerFfiBindings {
   final _Option setSubdivision;
   final _Volumes setVolumes;
   final int Function(ClickerEngineHandle, int, int, int) setPadConfig;
+  final _PadSustain setPadSustainBeats;
   final _Option togglePad;
   final int Function(ClickerEngineHandle, int, int) setCountInConfig;
   final _Intro loadIntroPcm;
   final _Command clearIntro;
   final _Command previewIntroTransition;
   final _Shot loadClickPcm;
+  final _LoadPad loadPadPcm;
   final _Shot loadVoicePcm;
   final _Poll pollBeatEvents;
   final _Analyze analyzeIntroPcm;

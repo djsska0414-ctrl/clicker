@@ -11,11 +11,18 @@ import 'ui/screens/live_player_screen.dart';
 void main() => runApp(const ClickerApp());
 
 class ClickerApp extends StatefulWidget {
-  const ClickerApp({super.key, this.repository, this.engineAdapter, this.clock});
+  const ClickerApp({
+    super.key,
+    this.repository,
+    this.engineAdapter,
+    this.clock,
+    this.initialPerformanceMode = false,
+  });
 
   final ClickerRepository? repository;
   final AudioEngineAdapter? engineAdapter;
   final Clock? clock;
+  final bool initialPerformanceMode;
 
   @override
   State<ClickerApp> createState() => _ClickerAppState();
@@ -29,6 +36,7 @@ class _ClickerAppState extends State<ClickerApp> {
     widget.repository ?? _samples,
     engine: widget.engineAdapter,
     clock: widget.clock,
+    initialPerformanceMode: widget.initialPerformanceMode,
   );
 
   @override

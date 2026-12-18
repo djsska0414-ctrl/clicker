@@ -64,6 +64,7 @@ abstract interface class AudioEngineAdapter {
     required bool enabled,
     required PadSustainMode mode,
   });
+  void setPadSustainBeats(int sustainBeats);
   void togglePad([bool? active]);
   void setCountInConfig(int bars, {bool withClick = true});
   Future<void> loadIntro(IntroAsset asset, Preset preset, {WavAudio? audio});
@@ -79,6 +80,7 @@ abstract interface class AudioEngineAdapter {
   void clearIntro();
   void previewIntroTransition();
   void loadClickPcm(int accentLevel, List<double> mono);
+  void loadPadPcm(int keyIndex, Float32List monoPcm);
   void loadVoicePcm(int beatNumber, List<double> mono);
   IntroAnalysisData? analyzeIntroPcm(List<double> mono, int sampleRate);
   void dispose();
@@ -114,17 +116,17 @@ abstract base class _Playback implements AudioEngineAdapter {
   bool _playing = false;
   bool _counting = false;
   bool _padActive = false;
-  bool _enteredSong = false;
+  int _regularBeats = 0;
   Timer? _previewTimer;
   int? _introEntry;
   int _introRequest = 0;
   String? _loadedAssetId;
   double _bpm = 120;
   int _denominator = 4;
-  List<int> _accents = const [2, 0, 1, 0];
+  List<int> _accents = Preset.defaultAccents(4);
   int _countInBars = 0;
   bool _padEnabled = false;
-  PadSustainMode _padMode = PadSustainMode.fadeAfterCountIn;
+  int _padSustainBeats = 0;
 
   _NativeEngine? get _native;
 
@@ -157,7 +159,7 @@ abstract base class _Playback implements AudioEngineAdapter {
       click: preset.clickVolume,
       subdivision: preset.subdivisionVolume,
       pad: preset.padVolume,
-      voice: preset.voicePack == 'off' ? 0 : preset.voiceVolume,
+      voice: preset.voiceVolume,
       intro: preset.introVolume,
     );
     setPadConfig(
@@ -165,6 +167,7 @@ abstract base class _Playback implements AudioEngineAdapter {
       enabled: preset.padEnabled,
       mode: preset.padSustainMode,
     );
+    setPadSustainBeats(preset.padSustainBeats);
     setCountInConfig(preset.countInBars, withClick: preset.countInWithClick);
   }
 
@@ -213,8 +216,7 @@ abstract base class _Playback implements AudioEngineAdapter {
     if (![click, subdivision, pad, voice, intro].every((v) => v >= 0 && v <= 1)) {
       throw ArgumentError('음량은 0에서 1 사이여야 합니다.');
     }
-    _native?.command((api, handle) =>
-        api.setVolumes(handle, click, subdivision, pad, voice, intro));
+    _native?.setVolumes(click, subdivision, pad, voice, intro);
   }
 
   @override
@@ -227,8 +229,24 @@ abstract base class _Playback implements AudioEngineAdapter {
     RangeError.checkValueInInterval(keyIndex, 0, 11);
     _native?.command((api, handle) =>
         api.setPadConfig(handle, keyIndex, enabled ? 1 : 0, mode.index));
-    _padMode = mode;
+    if (mode == PadSustainMode.continuous) {
+      _padSustainBeats = -1;
+    } else if (_padSustainBeats < 0) {
+      _padSustainBeats = 0;
+    }
     _updatePad(enabled);
+  }
+
+  @override
+  void setPadSustainBeats(int sustainBeats) {
+    _checkOpen();
+    RangeError.checkValueInInterval(sustainBeats, -1, 32);
+    _native?.padCommand((api, handle) =>
+        api.setPadSustainBeats(handle, sustainBeats));
+    _padSustainBeats = sustainBeats;
+    if (sustainBeats < 0 || sustainBeats >= _regularBeats) {
+      _updatePad(_padEnabled);
+    }
   }
 
   void _updatePad(bool enabled) {
@@ -323,6 +341,19 @@ abstract base class _Playback implements AudioEngineAdapter {
   }
 
   @override
+  void loadPadPcm(int keyIndex, Float32List monoPcm) {
+    _checkOpen(stopped: true);
+    RangeError.checkValueInInterval(keyIndex, 0, 11);
+    RangeError.checkValueInInterval(monoPcm.length, 1, 0x7fffffff);
+    final native = _native;
+    if (native == null) return;
+    native.withPcm<void>(monoPcm, (_, _, data) {
+      native.padCommand((api, handle) =>
+          api.loadPadPcm(handle, keyIndex, data, monoPcm.length));
+    });
+  }
+
+  @override
   void loadVoicePcm(int beatNumber, List<double> mono) {
     _checkOpen(stopped: true);
     RangeError.checkValueInInterval(beatNumber, 1, 16);
@@ -370,11 +401,12 @@ abstract base class _Playback implements AudioEngineAdapter {
   }
 
   void _begin({required bool preview}) {
+    _native?.setClickMuted(_accents.first == 0);
     _native?.command((api, handle) => preview
         ? api.previewIntroTransition(handle)
         : api.start(handle));
     _playing = true;
-    _enteredSong = false;
+    _regularBeats = 0;
     _counting = _introEntry == null && _countInBars > 0;
     _padActive = _introEntry == null && _padEnabled;
     try {
@@ -390,15 +422,13 @@ abstract base class _Playback implements AudioEngineAdapter {
   Timer? _timer;
 
   void _emit(BeatEventData beat) {
-    // 엔진에서 강박으로 합쳐진 최강박의 화면 표시를 복원한다.
-    if (beat.accentLevel == 2 && beat.beatNumber <= _accents.length &&
-        _accents[beat.beatNumber - 1] == 3) {
-      beat = beat.copyWith(accentLevel: 3);
-    }
     _counting = beat.isCountIn;
-    if (!_counting && !_enteredSong) {
-      _enteredSong = true;
-      if (_padMode == PadSustainMode.fadeAfterCountIn) _padActive = false;
+    if (!_counting) {
+      // 본곡 첫 박의 시작에는 아직 한 박도 지나지 않았다.
+      if (_padSustainBeats >= 0 && _regularBeats >= _padSustainBeats) {
+        _padActive = false;
+      }
+      _regularBeats++;
     }
     _events.add(beat);
   }
@@ -501,8 +531,35 @@ final class NativeFfiAudioEngineAdapter extends _Playback {
   @override
   late final _NativeEngine _native;
 
+  int _nextBeatIndex = 0;
+  int _framesSinceBeat = 0;
+
+  // 엔진에는 무음 슬롯이 없다. 현재 클릭의 여음을 남긴 뒤 다음 박의 클릭 음량만 바꾼다.
+  void _poll(int frames) {
+    _framesSinceBeat += frames;
+    _native.poll((event) {
+      _framesSinceBeat = 0;
+      _nextBeatIndex = event.beatNumber % _accents.length;
+      final index = event.beatNumber - 1;
+      _emit(event.copyWith(accentLevel: index < _accents.length
+          ? _accents[index]
+          : event.accentLevel + 1));
+    });
+    final delay = math.min(0.07, 120 / (_bpm * _denominator));
+    if (_framesSinceBeat >= sampleRate * delay) {
+      if (_nextBeatIndex >= _accents.length) _nextBeatIndex = 0;
+      _native.setClickMuted(_accents[_nextBeatIndex] == 0);
+    }
+  }
+
+  int get _renderBlock => _accents.contains(0)
+      ? math.min(_native.burst, sampleRate ~/ 200)
+      : _native.burst;
+
   @override
   void _startEvents(bool preview) {
+    _nextBeatIndex = 0;
+    _framesSinceBeat = 0;
     // 데스크톱 백엔드에는 장치 콜백이 없으므로 경과 시간만큼 직접 렌더링한다.
     if (_native.offline && !autoRender) return;
     var rendered = 0;
@@ -511,12 +568,14 @@ final class NativeFfiAudioEngineAdapter extends _Playback {
         if (_native.offline) {
           final target = timer.tick * sampleRate ~/ 200;
           while (rendered < target) {
-            final count = math.min(target - rendered, _native.burst);
+            final count = math.min(target - rendered, _renderBlock);
             _native.render(count);
+            _poll(count);
             rendered += count;
           }
+        } else {
+          _poll(sampleRate ~/ 200);
         }
-        _native.poll(_emit);
       } catch (error, stack) {
         stop();
         _events.addError(error, stack);
@@ -534,11 +593,11 @@ final class NativeFfiAudioEngineAdapter extends _Playback {
     final output = Float32List(frames * 2);
     var offset = 0;
     while (offset < frames) {
-      final count = math.min(frames - offset, _native.burst);
+      final count = math.min(frames - offset, _renderBlock);
       _native.render(count);
       output.setRange(offset * 2, (offset + count) * 2,
           _native.output.asTypedList(count * 2));
-      _native.poll(_emit);
+      _poll(count);
       offset += count;
     }
     return output;
@@ -612,11 +671,39 @@ final class _NativeEngine {
   void command(int Function(ClickerFfiBindings, ClickerEngineHandle) call) =>
       _checkStatus(call(api, _handle));
 
+  bool _clickMuted = false;
+  var _volumes = (0.8, 0.45, 0.5, 0.9, 1.0);
+
+  void setVolumes(double click, double sub, double pad, double voice, double intro) {
+    _checkStatus(api.setVolumes(_handle, _clickMuted ? 0 : click, sub, pad, voice, intro));
+    _volumes = (click, sub, pad, voice, intro);
+  }
+
+  void setClickMuted(bool muted) {
+    if (_clickMuted == muted) return;
+    final (click, sub, pad, voice, intro) = _volumes;
+    _checkStatus(api.setVolumes(_handle, muted ? 0 : click, sub, pad, voice, intro));
+    _clickMuted = muted;
+  }
+
+  // 패드 전용 두 함수는 엔진 핸들 자체가 아닌 핸들을 담은 포인터를 받는다.
+  void padCommand(
+    int Function(ClickerFfiBindings, Pointer<ClickerEngineHandle>) call,
+  ) {
+    _Memory.using<ClickerEngineHandle, void>(
+      sizeOf<ClickerEngineHandle>(),
+      (address) {
+        address.value = _handle;
+        _checkStatus(call(api, address));
+      },
+    );
+  }
+
   void setMeter(int denominator, List<int> levels) {
     _Memory.using<Int32, void>(levels.length * sizeOf<Int32>(), (data) {
-      // 화면의 최강박도 엔진에서는 강박으로 전달한다. 네 번째 슬롯은 세분박이다.
+      // 화면의 약·중·강(1~3)을 엔진의 기본 박 슬롯(0~2)에 대응시킨다.
       for (var i = 0; i < levels.length; i++) {
-        data[i] = math.min(2, levels[i]);
+        data[i] = math.max(0, levels[i] - 1);
       }
       _checkStatus(api.setTimeSignature(
         _handle, levels.length, denominator, data, levels.length,

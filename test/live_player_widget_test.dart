@@ -3,6 +3,7 @@ import 'package:clicker/main.dart';
 import 'package:clicker/ui/screens/live_player_screen.dart';
 import 'package:clicker/ui/screens/setlist_manager_screen.dart';
 import 'package:clicker/ui/screens/settings_screen.dart';
+import 'package:clicker/ui/widgets/meter_subdivision_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,11 +30,25 @@ Future<void> _tapText(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _pumpPerformanceApp(WidgetTester tester) async {
+  await _pumpApp(tester);
+  await _tapText(tester, '공연 모드');
+}
+
 void main() {
-  testWidgets('첫 곡의 제목과 BPM, 탭과 재생 버튼을 표시한다', (tester) async {
+  testWidgets('자유 메트로놈으로 시작하고 공연 모드를 누르면 첫 곡을 표시한다', (tester) async {
     await _pumpApp(tester);
 
     expect(find.byType(LivePlayerScreen), findsOneWidget);
+    expect(find.text('자유 메트로놈'), findsOneWidget);
+    expect(find.text('공연 모드에 저장'), findsOneWidget);
+    expect(find.text('새벽의 시작'), findsNothing);
+    expect(find.text('다음 곡'), findsNothing);
+
+    await _tapText(tester, '공연 모드');
+    expect(find.text('자유 메트로놈'), findsNothing);
+    expect(find.byTooltip('셋리스트 관리'), findsOneWidget);
+    expect(find.text('1 / 3'), findsOneWidget);
     expect(find.text('새벽의 시작'), findsOneWidget);
     expect(find.text('112.0'), findsOneWidget);
     expect(find.text('분당 박자 수'), findsOneWidget);
@@ -41,8 +56,89 @@ void main() {
     expect(find.text('재생').hitTestable(), findsOneWidget);
   });
 
-  testWidgets('BPM을 1과 0.1 단위로 올리고 내린다', (tester) async {
+  testWidgets('첫 박 표시등을 직접 누르면 무음, 약, 중, 강 순서로 순환한다', (tester) async {
     await _pumpApp(tester);
+    final beat = find.byKey(const ValueKey('beat-1'));
+    final muteIcon = find.descendant(of: beat, matching: find.byIcon(Icons.volume_off));
+    expect(find.bySemanticsLabel('1박 강'), findsOneWidget);
+
+    for (final label in ['무음', '약', '중', '강']) {
+      await tester.tap(beat);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('1박 $label'), findsOneWidget);
+      expect(muteIcon, label == '무음' ? findsOneWidget : findsNothing);
+    }
+  });
+
+  testWidgets('분당 박자 수를 위아래로 끌면 정수 단위로 한 칸씩 바뀐다', (tester) async {
+    await _pumpApp(tester);
+    await _tapText(tester, '+0.1');
+    await tester.drag(find.text('112.1'), const Offset(0, -24));
+    await tester.pumpAndSettle();
+    expect(find.text('113.0'), findsOneWidget);
+
+    await tester.drag(find.text('113.0'), const Offset(0, 24));
+    await tester.pumpAndSettle();
+    expect(find.text('112.0'), findsOneWidget);
+  });
+
+  testWidgets('카운트인 버튼으로 한 마디 카운트인을 끄고 다시 켠다', (tester) async {
+    await _pumpApp(tester);
+    final controller = tester.widget<LivePlayerScreen>(find.byType(LivePlayerScreen)).controller;
+    expect(controller.current!.countInBars, 1);
+    await _tapText(tester, '카운트인');
+    expect(controller.current!.countInBars, 0);
+    await _tapText(tester, '카운트인');
+    expect(controller.current!.countInBars, 1);
+  });
+
+  testWidgets('박자 설정 버튼 하나로 박자별 강세와 세분박을 함께 적용한다', (tester) async {
+    await _pumpApp(tester);
+    expect(find.text('박자 설정'), findsOneWidget);
+    await _tapText(tester, '박자 설정');
+    expect(find.byType(MeterSubdivisionSheet), findsOneWidget);
+    expect(find.text('박자별 강세'), findsOneWidget);
+    expect(find.text('세분박'), findsOneWidget);
+
+    final first = find.byKey(const ValueKey('accent-0'));
+    expect(find.text('1\n강'), findsOneWidget);
+    for (final label in ['무음', '약', '중', '강', '무음']) {
+      await tester.tap(first);
+      await tester.pumpAndSettle();
+      expect(find.text('1\n$label'), findsOneWidget);
+      expect(
+        find.descendant(of: first, matching: find.byIcon(Icons.volume_off)),
+        label == '무음' ? findsOneWidget : findsNothing,
+      );
+    }
+    await _tapText(tester, '셋잇단음표');
+    await _tapText(tester, '적용');
+    expect(find.byType(MeterSubdivisionSheet), findsNothing);
+    expect(find.bySemanticsLabel('1박 무음'), findsOneWidget);
+    expect(find.text('셋잇단음표'), findsOneWidget);
+  });
+
+  testWidgets('기본 모드의 현재 설정을 공연 셋리스트에 새 곡으로 저장한다', (tester) async {
+    await _pumpApp(tester);
+    await _tapText(tester, '+1');
+    await _tapText(tester, '카운트인');
+    await _tapText(tester, '공연 모드에 저장');
+    expect(find.text('새 곡으로 저장'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '연습 곡');
+    await _tapText(tester, '저장');
+    expect(find.text('자유 메트로놈'), findsOneWidget);
+    expect(find.text('‘연습 곡’ 곡을 공연 모드에 저장했습니다.'), findsOneWidget);
+
+    await _tapText(tester, '공연 모드');
+    final controller = tester.widget<LivePlayerScreen>(find.byType(LivePlayerScreen)).controller;
+    expect(controller.songs, hasLength(4));
+    final saved = controller.songs.singleWhere((song) => song.title == '연습 곡');
+    expect(saved.bpm, 113.0);
+    expect(saved.countInBars, 0);
+  });
+
+  testWidgets('BPM을 1과 0.1 단위로 올리고 내린다', (tester) async {
+    await _pumpPerformanceApp(tester);
 
     for (final (label, bpm) in const [
       ('+1', '113.0'),
@@ -56,7 +152,7 @@ void main() {
   });
 
   testWidgets('라이브 잠금 중에는 BPM 조절이 차단되고 해제하면 다시 조절된다', (tester) async {
-    await _pumpApp(tester);
+    await _pumpPerformanceApp(tester);
     await _tapText(tester, '잠금');
     expect(find.text('잠금 해제'), findsOneWidget);
 
@@ -73,7 +169,7 @@ void main() {
   });
 
   testWidgets('500밀리초 간격으로 두 번째 탭을 누르는 순간 BPM이 120으로 바뀐다', (tester) async {
-    await _pumpApp(tester);
+    await _pumpPerformanceApp(tester);
     final position = tester.getCenter(find.text('탭'));
     final first = await tester.startGesture(position);
     await tester.pump();
@@ -89,7 +185,7 @@ void main() {
   });
 
   testWidgets('패드 버튼으로 패드를 켜고 끈다', (tester) async {
-    await _pumpApp(tester);
+    await _pumpPerformanceApp(tester);
     await _tapText(tester, '패드 꺼짐');
     expect(find.text('패드 켜짐'), findsOneWidget);
     await _tapText(tester, '패드 켜짐');
@@ -97,7 +193,7 @@ void main() {
   });
 
   testWidgets('다음 곡과 이전 곡으로 이동하면 곡명과 BPM, 순서가 바뀐다', (tester) async {
-    await _pumpApp(tester);
+    await _pumpPerformanceApp(tester);
     await _tapText(tester, '다음 곡');
     expect(find.text('파도 위에서'), findsOneWidget);
     expect(find.text('84.0'), findsOneWidget);
@@ -110,7 +206,7 @@ void main() {
   });
 
   testWidgets('곡 이동 버튼에 인접 곡명과 첫 곡, 마지막 곡 안내를 표시한다', (tester) async {
-    await _pumpApp(tester);
+    await _pumpPerformanceApp(tester);
     final haptics = <Object?>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -163,7 +259,7 @@ void main() {
       calls.clear();
     }
 
-    await _pumpApp(tester);
+    await _pumpPerformanceApp(tester);
     final screen = tester.widget<LivePlayerScreen>(find.byType(LivePlayerScreen));
     final controller = screen.controller;
     expectCall('setKeepScreenOn', {'enabled': true});
@@ -209,7 +305,7 @@ void main() {
   });
 
   testWidgets('셋리스트 관리에서 곡을 선택한 뒤 설정 화면을 연다', (tester) async {
-    await _pumpApp(tester);
+    await _pumpPerformanceApp(tester);
     await tester.tap(find.byTooltip('셋리스트 관리'));
     await tester.pumpAndSettle();
     expect(find.byType(SetlistManagerScreen), findsOneWidget);

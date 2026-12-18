@@ -31,11 +31,11 @@ class MeterSubdivisionSheet extends StatefulWidget {
 
 class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
   late Preset draft = widget.preset;
-  static const labels = ['약', '중', '강', '최강'];
+  static const labels = ['무음', '약', '중', '강'];
 
   // 분자를 잠시 줄였다가 늘려도 편집 중이던 뒷박의 강세를 보존한다.
   late final levels = List<int>.generate(16, (i) =>
-      i < widget.preset.accents.length ? widget.preset.accents[i] : 0);
+      i < widget.preset.accents.length ? widget.preset.accents[i] : 1);
 
   Widget number(String label, int value, List<int> choices, ValueChanged<int> changed) {
     return Expanded(
@@ -59,7 +59,7 @@ class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
       3 => StageTheme.roseRed,
       2 => StageTheme.roseRed.withAlpha(40),
       1 => _raised,
-      _ => StageTheme.card,
+      _ => StageTheme.background,
     };
     final ink = switch (level) {
       3 => StageTheme.background,
@@ -84,20 +84,30 @@ class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
             levels[i] = (level + 1) % labels.length;
             draft = draft.copyWith(accents: levels.sublist(0, draft.numerator));
           }),
-          child: Container(
+          child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 56, minHeight: 64),
-            padding: const EdgeInsets.all(8),
-            child: Center(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: ExcludeSemantics(
-                child: Text('${i + 1}\n${labels[level]}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: 'Pretendard', fontWeight: FontWeight.w700, color: ink,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: ExcludeSemantics(
+                    child: Text(
+                      '${i + 1}\n${labels[level]}',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Pretendard', fontWeight: FontWeight.w700, color: ink,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+                if (level == 0)
+                  const Positioned(
+                    top: 4,
+                    right: 4,
+                    child: Icon(Icons.volume_off, size: 14, color: StageTheme.mutedText),
+                  ),
+              ],
             ),
           ),
         ),
@@ -154,7 +164,7 @@ class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
                 const SizedBox(height: 24),
                 Text('박자별 강세', style: heading),
                 const SizedBox(height: 4),
-                Text('각 박을 눌러 약 · 중 · 강 · 최강으로 바꿉니다.',
+                Text('각 박을 누르면 무음 · 약 · 중 · 강 순서로 바뀝니다.',
                   style: theme.bodySmall?.copyWith(color: StageTheme.mutedText)),
                 const SizedBox(height: 12),
                 Wrap(spacing: 8, runSpacing: 8, children: [

@@ -19,8 +19,26 @@ const subdivisions = {
  'triplet':'셋잇단음표',
  'dotted_eighth':'점8분음표',
 };
-const sounds = {'wood':'우드 블록','bell':'벨','digital':'전자음'};
+const sounds = {
+  'woodblock': '우드 블록',
+  'beep': '전자음',
+  'cowbell': '카우벨',
+  'rimshot': '림샷',
+};
+
+// 이전에 저장한 클릭 음색도 같은 계열의 음원으로 재생한다.
+String normalizeSound(String id) => switch (id) {
+  'wood' => 'woodblock',
+  'digital' => 'beep',
+  'bell' => 'cowbell',
+  _ => id,
+};
+
 const padPolicies = {'fade_after_count_in':'카운트인 후 페이드','sustain':'계속 유지'};
-const voicePacks = {'ko':'한국어','en':'영어','off':'보이스 끄기'};
+const voicePacks = {'en_male': '영어 남성', 'en_female': '영어 여성'};
+
+String normalizeVoicePack(Object? id) =>
+    id is String && voicePacks.containsKey(id) ? id : 'en_male';
+
 const denominators = [2,4,8,16];
 const bufferSizes = [64,128,256,512];

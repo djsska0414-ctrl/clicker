@@ -457,6 +457,72 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
     );
   }
 
+  Widget _padSustain() {
+    const choices = {
+      0: '카운트인 직후(0박)',
+      4: '4박',
+      8: '8박',
+      16: '16박',
+      -1: '계속 유지(-1)',
+    };
+    final beats = draft.padSustainBeats;
+    void select(int value) => update(draft.copyWith(padSustainBeats: value));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('패드 유지', style: _label),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            for (final choice in choices.entries)
+              ChoiceChip(
+                label: Text(choice.value),
+                selected: beats == choice.key,
+                showCheckmark: false,
+                backgroundColor: StageTheme.surfaceElevated,
+                selectedColor: StageTheme.signalRed,
+                labelStyle: _button.copyWith(
+                  color: beats == choice.key ? StageTheme.background : StageTheme.text,
+                ),
+                onSelected: (_) => select(choice.key),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            const Expanded(child: Text('직접 조절(1~32박)', style: _label)),
+            IconButton(
+              tooltip: '한 박 줄이기',
+              onPressed: beats > 1 ? () => select(beats - 1) : null,
+              icon: const Icon(Icons.remove),
+            ),
+            Text(beats > 0 ? '$beats박' : '—', style: _value),
+            IconButton(
+              tooltip: '한 박 늘리기',
+              onPressed: beats < 32 ? () => select(beats > 0 ? beats + 1 : 1) : null,
+              icon: const Icon(Icons.add),
+            ),
+          ],
+        ),
+        Slider(
+          value: beats > 0 ? beats.toDouble() : 1.0,
+          min: 1,
+          max: 32,
+          divisions: 31,
+          activeColor: StageTheme.accentWhite,
+          inactiveColor: StageTheme.border,
+          label: beats > 0 ? '$beats박' : null,
+          semanticFormatterCallback: (v) => '${v.round()}박',
+          onChanged: (v) => select(v.round()),
+        ),
+      ],
+    );
+  }
+
   Widget _countIn() {
     return SegmentedButton<int>(
       showSelectedIcon: false,
@@ -515,12 +581,11 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
       ),
       const Text('곡의 키', style: _label),
       _keyPicker(),
-      _picker('패드 유지', padPolicies, draft.padPolicy,
-          (v) => update(draft.copyWith(padPolicy: v))),
+      _padSustain(),
       const Divider(height: 1, thickness: 1, color: StageTheme.border),
       const Text('카운트인', style: _label),
       _countIn(),
-      _picker('보이스팩', voicePacks, draft.voicePack,
+      _picker('카운트 보이스팩', voicePacks, draft.voicePack,
           (v) => update(draft.copyWith(voicePack: v))),
       SwitchListTile(
         contentPadding: EdgeInsets.zero,

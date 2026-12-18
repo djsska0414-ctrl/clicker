@@ -146,8 +146,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               group('새 프리셋 기본값', Icons.tune_rounded, [
                 ListTile(
                   title: const Text('기본 클릭 음색'),
+                  subtitle: const Text('기본 모드에서 즉시 적용'),
                   trailing: options(settings.defaultSound, sounds,
                     (sound) => save(settings.copyWith(defaultSound: sound))),
+                ),
+                ListTile(
+                  title: const Text('카운트 보이스팩'),
+                  subtitle: const Text('오프라인 영어 음성'),
+                  trailing: options(
+                    settings.defaultVoicePack,
+                    voicePacks,
+                    (pack) => save(settings.copyWith(defaultVoicePack: pack)),
+                  ),
                 ),
                 ListTile(
                   title: const Text('기본 패드 음색'),

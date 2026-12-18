@@ -127,7 +127,7 @@ AudioEngine::AudioEngine(const ClickerEngineConfig& config)
     if (offline_) backend_ = std::make_unique<OfflineAudioBackend>();
     else backend_ = std::make_unique<OboeAudioBackend>();
     for (int i = 0; i < 4; ++i) clicks_[i] = makeClick(rate_, i);
-    for (int i = 0; i < 12; ++i) pads_[i] = makePad(rate_, i);
+    for (int i = 0; i < 12; ++i) pads_[i].samples = makePad(rate_, i);
     for (int i = 0; i < 16; ++i) voices_[i] = makeVoice(rate_, i + 1);
 }
 
@@ -195,6 +195,35 @@ int32_t AudioEngine::loadShot(bool voice, int32_t slot, const float* pcm, int32_
     return CLICKER_OK;
 }
 
+double AudioEngine::Pad::level(float volume) const noexcept {
+    const double gain = 1.55 * volume;
+    // 내장 합성음은 루프 파형과 기울기를 보존하도록 높은 이득만 부드럽게 제한한다.
+    // 사용자 음원은 원래의 상대 음량을 유지하고 최종 합산 단계에서만 제한한다.
+    constexpr double synthHeadroom = 1.05;
+    return synthesized && gain > 0.85 * synthHeadroom
+        ? synthHeadroom * AudioEngine::softLimit(gain / synthHeadroom) : gain;
+}
+
+float AudioEngine::Pad::at(int64_t frame) const noexcept {
+    return samples[static_cast<std::size_t>(frame % static_cast<int64_t>(samples.size()))];
+}
+
+int32_t AudioEngine::loadPadPcm(int32_t key, const float* mono, int32_t frames) {
+    finishPreview();
+    if (running_) return CLICKER_INVALID_STATE;
+    if (key < 0 || key >= static_cast<int32_t>(pads_.size()) || !mono || frames <= 0 ||
+        static_cast<std::size_t>(frames) > pads_[key].samples.max_size() ||
+        !validPcm(mono, frames)) return CLICKER_INVALID_ARGUMENT;
+    pads_[key] = {Buffer(mono, mono + frames), false};
+    return CLICKER_OK;
+}
+
+int32_t AudioEngine::setPadSustainBeats(int32_t beats) noexcept {
+    auto settings = requested_;
+    settings.sustainBeats = beats < 0 ? -1 : beats;
+    return configure(settings);
+}
+
 int32_t AudioEngine::configure(const Settings& settings) noexcept {
     const auto& s = settings;
     if (!(s.bpm >= 20 && s.bpm <= 400) || s.numerator < 1 || s.numerator > 16 ||
@@ -242,6 +271,7 @@ int32_t AudioEngine::start(bool preview) {
     beat_ = bar_ = 1;
     countBars_ = hasIntro ? 0 : current_.bars;
     regular_ = false;
+    regularBeats_ = 0;
     activeShots_ = 0;
     previousKey_ = current_.key;
     padKeyMix_ = {1, 1, 0, 0};
@@ -303,6 +333,11 @@ void AudioEngine::applyChanges() noexcept {
         // 인트로 시작 시 자동 패드는 생략하되 재생 후 명시적인 토글은 허용한다.
         if (current_.padRevision != update.padRevision || current_.padEnabled != update.padEnabled) {
             padGain_.target(cursor_, update.padEnabled ? 1 : 0, ms(update.padEnabled ? 500 : 80));
+        } else if (update.sustainBeats != current_.sustainBeats && update.padEnabled &&
+                   intro_.samples.empty() && padGain_.to == 0 &&
+                   (update.sustainBeats < 0 || update.sustainBeats >= regularBeats_)) {
+            // 자동 감쇠 중에 지속 시간을 늘리면 현재 음량에서 부드럽게 복귀한다.
+            padGain_.target(cursor_, 1, ms(500));
         }
         current_ = update;
     }
@@ -326,8 +361,13 @@ void AudioEngine::onBeat() noexcept {
     if (!counting && !regular_) {
         regular_ = true;
         nextSub_ = nextBeat_;
-        if (!current_.sustain && current_.padEnabled && intro_.samples.empty())
+    }
+    if (regular_) {
+        // 정규 첫 박의 시작점에는 경과한 박이 없다. 세분박은 이 함수에 들어오지 않는다.
+        if (current_.sustainBeats >= 0 && regularBeats_ >= current_.sustainBeats &&
+            current_.padEnabled && padGain_.to > 0 && intro_.samples.empty())
             padGain_.target(cursor_, 0, ms(1500));
+        ++regularBeats_;
     }
     const auto accent = current_.accents[beat_ - 1];
     if (counting) trigger(voices_[beat_ - 1], &Settings::voice);
@@ -357,6 +397,9 @@ double AudioEngine::introGain(int64_t frame) const noexcept {
 
 void AudioEngine::mix(float* out, int64_t end) noexcept {
     const auto& pad = pads_[current_.key];
+    const auto& previousPad = pads_[previousKey_];
+    const double padLevel = pad.level(current_.pad);
+    const double previousLevel = padKeyMix_.at(cursor_) < 1 ? previousPad.level(current_.pad) : 0;
     const int64_t introEnd = std::min<int64_t>(intro_.samples.size() / 2, intro_.fadeStart + intro_.fadeLength);
     while (cursor_ < end) {
         const double padGain = padGain_.at(cursor_);
@@ -374,15 +417,14 @@ void AudioEngine::mix(float* out, int64_t end) noexcept {
             else ++i;
         }
         if (padGain > 0) {
-            const auto pos = static_cast<std::size_t>(cursor_ % static_cast<int64_t>(pad.size()));
-            double sound = pad[pos];
+            double sound = pad.at(cursor_) * padLevel;
             const double phase = padKeyMix_.at(cursor_);
             if (phase < 1) {
                 const double w = cosineRise(phase);
-                sound = (1 - w) * pads_[previousKey_][pos] + w * sound;
+                sound = (1 - w) * previousPad.at(cursor_) * previousLevel + w * sound;
             }
             const double attack = std::min(1.0, static_cast<double>(cursor_) / ms(500));
-            mono += sound * padGain * attack * current_.pad;
+            mono += sound * padGain * attack;
         }
         double left = mono, right = mono;
         if (cursor_ < introEnd) {

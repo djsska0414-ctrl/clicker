@@ -18,8 +18,8 @@ struct Settings {
     int32_t numerator = 4, denominator = 4, subdivision = 0;
     std::array<int32_t, 16> accents{2, 0, 1, 0};
     float click = 0.8f, subdiv = 0.45f, pad = 0.5f, voice = 0.9f, intro = 1.0f;
-    int32_t key = 0, bars = 0;
-    bool padEnabled = false, sustain = false, withClick = true;
+    int32_t key = 0, bars = 0, sustainBeats = 0;
+    bool padEnabled = false, withClick = true;
     uint32_t padRevision = 0;
 };
 
@@ -37,6 +37,8 @@ public:
                       double fadeStart, double duration, double entry, double offset, bool equalPower);
     int32_t clearIntro() noexcept;
     int32_t loadShot(bool voice, int32_t slot, const float* samples, int32_t frames);
+    int32_t loadPadPcm(int32_t key, const float* mono, int32_t frames);
+    int32_t setPadSustainBeats(int32_t beats) noexcept;
     int32_t poll(ClickerBeatEvent* events, int32_t capacity) noexcept;
     int32_t renderOffline(float* output, int32_t frames) noexcept;
     void render(float* outInterleaved, int32_t numFrames) noexcept;
@@ -44,6 +46,12 @@ public:
 
 private:
     using Buffer = std::vector<float>;
+    struct Pad {
+        Buffer samples;
+        bool synthesized = true;
+        double level(float volume) const noexcept;
+        float at(int64_t frame) const noexcept;
+    };
     struct Intro {
         Buffer samples;
         double entry = 0;
@@ -75,7 +83,7 @@ private:
     SpscQueue<ClickerBeatEvent, 4096> events_;
     std::array<Buffer, 4> clicks_;
     std::array<Buffer, 16> voices_;
-    std::array<Buffer, 12> pads_;
+    std::array<Pad, 12> pads_;
     Intro intro_;
 
     // 아래의 재생 상태는 시작 시 초기화한 뒤 렌더 스레드만 갱신한다.
@@ -85,6 +93,7 @@ private:
     double nextBeat_ = 0, nextSub_ = 0;
     int32_t bar_ = 1, beat_ = 1, countBars_ = 0;
     bool regular_ = false;
+    int64_t regularBeats_ = 0;
     Ramp padGain_, padKeyMix_;
     int32_t previousKey_ = 0;
     std::array<Shot, 32> shots_{};

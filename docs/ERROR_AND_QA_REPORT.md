@@ -1,7 +1,7 @@
 # Clicker 프로젝트 QA 검증 및 에러 리포트
 
 - **작성 일시**: 2026-12-18
-- **버전**: `v0.3.0` (백그라운드 무중단 재생 + 대형 곡 전환 버튼 + Android Release APK 빌드 완료)
+- **버전**: `v0.4.0` (기본/공연 모드 분리 + 공연 모드 저장 + BPM 드래그 다이얼 + 4단 박자 LED 탭 + 영어 남·여 보이스팩 + 12키 Warm Analog Pad + 4종 클릭 음색 WAV 번들링)
 - **기준 기획서**: [개발요구문서 v1.3 (Google Docs)](https://docs.google.com/document/d/1K8z3d40AaZ2i9990e7SUkpb7kvw0j4ZUSYSMt0QIDV4/edit?tab=t.0) / [SPEC_DB_AND_AUDIO_ENGINE.md](./SPEC_DB_AND_AUDIO_ENGINE.md)
 - **검증 환경**: Windows 11 (x86_64), WinLibs GCC 16.2.0 + CMake + Ninja, Flutter/Dart SDK
 
@@ -15,8 +15,8 @@
 | **C++17 오디오 QA 스위트** | `clicker_engine_tests.exe` (7개 항목) | ✅ **7/7 통과** | Zero-Drift 0.000ms, 지터 σ 0.0093ms, 클리핑 0건, 128 BPM 추정 오차 0.000 BPM |
 | **Flutter 정적 분석** | `flutter analyze` | ✅ **0 issues** | 컴파일 에러 0건, 경고 0건, info 0건 (`No issues found!`) |
 | **Flutter 단위 테스트** | `flutter test` (DB + 탭 템포) | ✅ **9/9 통과** | DB 5개 모델/CRUD/CASCADE(5건, 백업 제거 반영) + IQR 탭 템포(4건) |
-| **Flutter 위젯 테스트** | `test/live_player_widget_test.dart` | ✅ **9/9 통과** | UX-01~05 Raycast OLED + 대형 곡 전환/미리보기 + 백그라운드 서비스 양방향 동기화 검증 |
-| **Android APK 실기기 빌드** | `flutter build apk --release` | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (57.6MB, NDK 27.2 + C++17 + Oboe Prefab + Foreground Service 포함) |
+| **Flutter 위젯 테스트** | `test/live_player_widget_test.dart` | ✅ **14/14 통과** | 기본/공연 모드 전환, 공연 모드 저장, 4단 LED 강세 탭, BPM 드래그 다이얼, 카운트인 토글, 박자 설정 단일 버튼 등 |
+| **Android APK 실기기 빌드** | `flutter build apk --release` | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (63.6MB, 60개 오프라인 WAV 에셋 + NDK 27.2 + C++17 + Oboe + Foreground Service 포함) |
 
 ---
 
@@ -50,6 +50,11 @@
 
 ## 4. 버전 관리 이력
 
+- **`v0.4.0`**:
+  - `MOD-01`~`MOD-10` 실기기 테스트 피드백 10건 전 항목 구현 완료
+  - 오프라인 고품질 48kHz WAV 60개 번들링(영어 남·여 보이스 1~16, 12키 Warm Analog Worship Pad, 4종 클릭 음색) 및 `AudioAssetLoader` 연동
+  - C++17 엔진 확장(`loadPadPcm`, `setPadSustainBeats`, 패드 1.55x 게인) 및 7/7 QA 실측 통과
+  - `flutter analyze` 0 issues, `flutter test` 23/23 전체 통과, `app-release.apk` (63.6MB) 빌드 성공
 - **`v0.3.0`**:
   - `IMP-04`: Android `mediaPlayback` Foreground Service(`ClickerPlaybackService.kt`) + `PARTIAL_WAKE_LOCK` + `FLAG_KEEP_SCREEN_ON` + 알림바 정지 역동기화(`background_playback_bridge.dart`)
   - `IMP-05`: UX-01 `이전 곡`/`다음 곡` 60dp 1px 보더 다크 글래스 버튼 대형화 + 인접 곡명 미리보기 + 햅틱 피드백
