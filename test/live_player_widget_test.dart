@@ -124,5 +124,7 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
     expect(find.text('설정'), findsOneWidget);
     expect(find.text('기본 클릭 음색'), findsOneWidget);
+    expect(find.text('백업 내보내기'), findsNothing);
+    expect(find.text('백업 불러오기'), findsNothing);
   });
 }

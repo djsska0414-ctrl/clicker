@@ -11,6 +11,7 @@ import '../../domain/tap_tempo_calculator.dart';
 import '../../theme/stage_theme.dart';
 import '../widgets/meter_subdivision_sheet.dart';
 
+
 class PresetEditorScreen extends StatefulWidget {
   const PresetEditorScreen({super.key,required this.preset, required this.repository,required this.engine});
   final Preset preset;
@@ -152,97 +153,467 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
     Navigator.pop(context,updated);
   }
 
-  Widget group(String label,IconData icon,List<Widget> children)=>Padding(
-    padding:const EdgeInsets.only(bottom:16),
-    child:Card(child:Padding(padding:const EdgeInsets.all(16),child:
-      Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Row(children:[Icon(icon,color:StageTheme.skyBlue),const SizedBox(width:10),
-          Expanded(child:Text(label,style:Theme.of(context).textTheme.titleLarge))]),
-        for(final child in children) ...[const SizedBox(height:16),child],
-      ]))));
+  static const _label = TextStyle(
+    fontFamily: StageTheme.fontFamily,
+    fontSize: 14,
+    fontWeight: FontWeight.w500,
+    color: StageTheme.mutedText,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  static const _value = TextStyle(
+    fontFamily: StageTheme.fontFamily,
+    fontSize: 16,
+    fontWeight: FontWeight.w400,
+    color: StageTheme.text,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  static const _button = TextStyle(
+    fontFamily: StageTheme.fontFamily,
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    fontFeatures: [FontFeature.tabularFigures()],
+  );
+  static const _edge = BorderSide(color: StageTheme.border, width: 1);
+  static const _corners = BorderRadius.all(Radius.circular(12));
 
-  Widget picker(String label,Map<String,String> items, String value, ValueChanged<String> select)=>
-    DropdownButtonFormField<String>(initialValue:value,isExpanded:true,
-      decoration:InputDecoration(labelText:label),
-      items:[for(final e in items.entries) DropdownMenuItem(value:e.key,child:Text(e.value))],
-      onChanged:(v){if(v!=null) select(v);});
+  Widget _section(String label, IconData icon, List<Widget> children) {
+    return Card(
+      color: StageTheme.card,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+        side: _edge,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: StageTheme.signalRed, size: 21),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      label,
+                      style: _value.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            for (final child in children) ...[
+              const SizedBox(height: 16),
+              child,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
-  Widget slider(String label,int value,int min,int max,ValueChanged<int> set)=>Column(
-    crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text('$label   ${value>0 && min<0 ? '+' : ''}$value ms'),
-      Slider(value:value.toDouble(),min:min.toDouble(),max:max.toDouble(),divisions:(max-min)~/10,
-        label:'$value ms',onChanged:(v)=>set(v.round())),
+  Widget _picker(
+    String label,
+    Map<String, String> items,
+    String value,
+    ValueChanged<String> select,
+  ) {
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      style: _value,
+      dropdownColor: StageTheme.surfaceElevated,
+      borderRadius: _corners,
+      icon: const Icon(Icons.expand_more, color: StageTheme.mutedText),
+      decoration: InputDecoration(labelText: label),
+      items: [
+        for (final item in items.entries)
+          DropdownMenuItem(value: item.key, child: Text(item.value)),
+      ],
+      onChanged: (next) {
+        if (next != null) select(next);
+      },
+    );
+  }
+
+  Widget _slider(
+    String label,
+    int value,
+    int min,
+    int max,
+    ValueChanged<int> onChanged,
+  ) {
+    final display = '${value > 0 && min < 0 ? '+' : ''}$value ms';
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text(label, style: _label)),
+            Text(display, style: _button.copyWith(color: StageTheme.text)),
+          ],
+        ),
+        Slider(
+          value: value.toDouble(),
+          min: min.toDouble(),
+          max: max.toDouble(),
+          divisions: (max - min) ~/ 10,
+          activeColor: StageTheme.accentWhite,
+          inactiveColor: StageTheme.border,
+          label: display,
+          semanticFormatterCallback: (v) => '${v.round()}밀리초',
+          onChanged: (v) => onChanged(v.round()),
+        ),
+      ],
+    );
+  }
+
+  Widget _songInfo() {
+    return _section('곡 정보', Icons.music_note_outlined, [
+      TextFormField(
+        controller: title,
+        style: _value.copyWith(fontWeight: FontWeight.w700),
+        textInputAction: TextInputAction.next,
+        decoration: const InputDecoration(labelText: '곡명'),
+        validator: (v) =>
+            v == null || v.trim().isEmpty ? '곡명을 입력해 주세요.' : null,
+      ),
+      TextFormField(
+        controller: bpm,
+        style: _value.copyWith(
+          fontSize: 28,
+          fontWeight: FontWeight.w800,
+          color: StageTheme.accentWhite,
+        ),
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: const InputDecoration(
+          labelText: '빠르기',
+          suffixText: 'BPM',
+          suffixStyle: _label,
+        ),
+        validator: (_) => valid ? null : '20~300 사이로 입력해 주세요.',
+      ),
+      OutlinedButton(
+        onPressed: () async {
+          final value = await MeterSubdivisionSheet.show(context, draft);
+          if (mounted && value != null) update(value);
+        },
+        child: Row(
+          children: [
+            const Icon(Icons.tune, size: 18, color: StageTheme.mutedText),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '박자  ${draft.meter}  ·  ${subdivisions[draft.subdivision]}',
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: StageTheme.mutedText),
+          ],
+        ),
+      ),
+      _picker('클릭 음색', sounds, draft.sound,
+          (v) => update(draft.copyWith(sound: v))),
     ]);
+  }
+
+  Widget _suggestion(double? detected) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          detected == null
+              ? '자동 BPM 제안'
+              : '추천 빠르기  ${detected.toStringAsFixed(1)} BPM',
+          style: detected == null
+              ? _label
+              : _value.copyWith(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            for (final pair in [('적용', 1.0), ('0.5x', .5), ('2x', 2.0)]) ...[
+              if (pair.$2 != 1) const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    foregroundColor: pair.$2 == 1 && detected != null
+                        ? StageTheme.signalRed
+                        : StageTheme.text,
+                  ),
+                  onPressed: detected == null ? null : () => suggest(pair.$2),
+                  child: Text(pair.$1),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _intro(bool attached) {
+    final playing = preview != null;
+    return _section('인트로 음원', Icons.multitrack_audio, [
+      TextField(
+        controller: path,
+        style: _value,
+        enabled: !busy,
+        onChanged: _changePath,
+        autocorrect: false,
+        enableSuggestions: false,
+        decoration: InputDecoration(
+          labelText: 'WAV 파일 경로',
+          prefixIcon: const Icon(Icons.audio_file_outlined, size: 20),
+          suffixIcon: attached
+              ? IconButton(
+                  tooltip: '인트로 제거',
+                  onPressed: busy
+                      ? null
+                      : () {
+                          path.clear();
+                          _changePath('');
+                        },
+                  icon: const Icon(Icons.close, size: 18),
+                )
+              : null,
+        ),
+      ),
+      OutlinedButton.icon(
+        onPressed: !attached || busy ? null : analyze,
+        icon: const Icon(Icons.auto_graph, size: 20),
+        label: Text(busy ? '분석 중…' : '자동 BPM 분석'),
+      ),
+      if (message != null)
+        Semantics(liveRegion: true, child: Text(message!, style: _label)),
+      _suggestion(asset?.detectedBpm),
+      const Divider(height: 1, thickness: 1, color: StageTheme.border),
+      Column(
+        children: [
+          _slider('페이드 길이', draft.introFadeMs, 0, 10000,
+              (v) => update(draft.copyWith(introFadeMs: v))),
+          _slider('진입 오프셋', draft.introOffsetMs, -500, 500,
+              (v) => update(draft.copyWith(introOffsetMs: v))),
+        ],
+      ),
+      FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: playing ? StageTheme.signalRed : StageTheme.accentWhite,
+          foregroundColor: StageTheme.background,
+          disabledBackgroundColor: StageTheme.surfaceElevated,
+          disabledForegroundColor: StageTheme.disabled,
+          minimumSize: const Size(0, 48),
+          textStyle: _button,
+        ),
+        onPressed: !attached || busy ? null : listen,
+        icon: Icon(playing ? Icons.stop : Icons.headphones, size: 20),
+        label: Text(playing ? '미리듣기 정지' : '전환 5초 미리듣기'),
+      ),
+    ]);
+  }
+
+  Widget _keyPicker() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 6.0;
+        final minWidth = math.max(40.0, MediaQuery.textScalerOf(context).scale(34));
+        final columns = (constraints.maxWidth + gap) >= 6 * (minWidth + gap)
+            ? 6
+            : (constraints.maxWidth + gap) >= 4 * (minWidth + gap) ? 4 : 3;
+        final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final note in keys)
+              SizedBox(
+                width: width,
+                child: ChoiceChip(
+                  label: Center(child: Text(note)),
+                  labelPadding: EdgeInsets.zero,
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  labelStyle: _button.copyWith(
+                    color: draft.key == note ? StageTheme.background : StageTheme.text,
+                  ),
+                  shape: const RoundedRectangleBorder(borderRadius: _corners),
+                  side: draft.key == note
+                      ? const BorderSide(color: StageTheme.signalRed)
+                      : _edge,
+                  backgroundColor: StageTheme.surfaceElevated,
+                  selectedColor: StageTheme.signalRed,
+                  selected: draft.key == note,
+                  showCheckmark: false,
+                  onSelected: (_) => update(draft.copyWith(key: note)),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _countIn() {
+    return SegmentedButton<int>(
+      showSelectedIcon: false,
+      style: ButtonStyle(
+        textStyle: const WidgetStatePropertyAll(_button),
+        side: const WidgetStatePropertyAll(_edge),
+        shape: const WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: _corners),
+        ),
+        padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(vertical: 12)),
+        backgroundColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected)
+                ? StageTheme.signalRed
+                : StageTheme.surfaceElevated),
+        foregroundColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected)
+                ? StageTheme.background
+                : StageTheme.text),
+      ),
+      segments: [
+        for (var n = 0; n <= 2; n++)
+          ButtonSegment(value: n, label: Text(n == 0 ? '없음' : '$n마디')),
+      ],
+      selected: {draft.countInBars},
+      onSelectionChanged: (v) => update(draft.copyWith(countInBars: v.first)),
+    );
+  }
+
+  Widget _opening(bool attached) {
+    return _section('대체 오프닝', Icons.piano_outlined, [
+      if (attached)
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: const BoxDecoration(
+            color: StageTheme.surfaceElevated,
+            borderRadius: _corners,
+            border: Border.fromBorderSide(_edge),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('인트로 우선', style: _button),
+              SizedBox(height: 4),
+              Text('인트로가 우선 재생됩니다. 패드와 카운트인은 음원이 없을 때 사용합니다.', style: _label),
+            ],
+          ),
+        ),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        activeTrackColor: StageTheme.signalRed,
+        activeThumbColor: StageTheme.background,
+        title: const Text('패드 사용', style: _button),
+        subtitle: Text(draft.padType == 'open_5th' ? '개방 5도' : '패드 음색', style: _label),
+        value: draft.padEnabled,
+        onChanged: (v) => update(draft.copyWith(padEnabled: v)),
+      ),
+      const Text('곡의 키', style: _label),
+      _keyPicker(),
+      _picker('패드 유지', padPolicies, draft.padPolicy,
+          (v) => update(draft.copyWith(padPolicy: v))),
+      const Divider(height: 1, thickness: 1, color: StageTheme.border),
+      const Text('카운트인', style: _label),
+      _countIn(),
+      _picker('보이스팩', voicePacks, draft.voicePack,
+          (v) => update(draft.copyWith(voicePack: v))),
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        activeTrackColor: StageTheme.signalRed,
+        activeThumbColor: StageTheme.background,
+        title: const Text('카운트인에 클릭 포함', style: _button),
+        value: draft.countInWithClick,
+        onChanged: (v) => update(draft.copyWith(countInWithClick: v)),
+      ),
+    ]);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final attached=path.text.trim().isNotEmpty;
-    final detected=asset?.detectedBpm;
-    return Scaffold(
-      appBar:AppBar(title:Text(isNew?'새 프리셋':'프리셋 편집'),actions:[
-        TextButton(onPressed:busy?null:save,child:const Text('저장')),
-      ]),
-      body:SafeArea(child:Form(key:form,autovalidateMode:AutovalidateMode.onUserInteraction,
-        child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:
-          Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            group('곡 정보',Icons.music_note_outlined,[
-              TextFormField(controller:title,decoration:const InputDecoration(labelText:'곡명'),
-                validator:(v)=>v==null || v.trim().isEmpty ? '곡명을 입력해 주세요.' : null),
-              TextFormField(controller:bpm,keyboardType:const TextInputType.numberWithOptions(decimal:true),
-                decoration:const InputDecoration(labelText:'빠르기',suffixText:'BPM'),
-                validator:(_)=>valid ? null : '20~300 사이로 입력해 주세요.'),
-              OutlinedButton.icon(onPressed:() async {
-                final value=await MeterSubdivisionSheet.show(context,draft);
-                if(mounted && value!=null) update(value);
-              },icon:const Icon(Icons.tune),label:Text('박자  ${draft.meter}  ·  ${subdivisions[draft.subdivision]}')),
-              picker('클릭 음색',sounds,draft.sound,(v)=>update(draft.copyWith(sound:v))),
-            ]),
-            group('인트로 음원',Icons.multitrack_audio,[
-              TextField(controller:path,enabled:!busy,onChanged:_changePath,
-                autocorrect:false,enableSuggestions:false,
-                decoration:InputDecoration(labelText:'WAV 파일 경로',suffixIcon:attached?IconButton(
-                tooltip:'인트로 제거',onPressed:(){
-                  path.clear();
-                  _changePath('');
-                },icon:const Icon(Icons.close)):null)),
-              OutlinedButton.icon(onPressed:!attached||busy ? null : analyze,icon:const Icon(Icons.auto_graph),
-                label:Text(busy?'분석 중…':'자동 BPM 분석')),
-              if(message!=null) Text(message!,style:const TextStyle(color:StageTheme.skyBlue)),
-              Text(detected==null ? '자동 BPM 제안' : '추천 빠르기  ${detected.toStringAsFixed(1)} BPM'),
-              Wrap(spacing:8,children:[
-                for(final pair in [('적용',1.0),('0.5x',.5),('2x',2.0)])
-                  OutlinedButton(onPressed:detected==null ? null : ()=>suggest(pair.$2),child:Text(pair.$1)),
-              ]),
-              slider('페이드 길이',draft.introFadeMs,0,10000,(v)=>update(draft.copyWith(introFadeMs:v))),
-              slider('진입 오프셋',draft.introOffsetMs,-500,500,(v)=>update(draft.copyWith(introOffsetMs:v))),
-              OutlinedButton.icon(onPressed:!attached||busy?null:listen,icon:Icon(preview==null?Icons.headphones:Icons.stop),
-                label:Text(preview==null?'전환 5초 미리듣기':'미리듣기 정지')),
-            ]),
-            group('대체 오프닝',Icons.piano_outlined,[
-              if(attached) ...[
-                const Align(alignment:Alignment.centerLeft,child:Chip(
-                  avatar:Icon(Icons.first_page, color:StageTheme.skyBlue),
-                  label:Text('인트로 우선', style:TextStyle(color:StageTheme.skyBlue,fontWeight:FontWeight.bold)),
-                )),
-                const Text('인트로가 우선 재생됩니다. 패드와 카운트인은 음원이 없을 때 사용합니다.'),
-              ],
-              SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('패드 사용'),
-                subtitle:Text(draft.padType=='open_5th'?'개방 5도':'패드 음색'),
-                value:draft.padEnabled,onChanged:(v)=>update(draft.copyWith(padEnabled:v))),
-              const Text('곡의 키'),
-              Wrap(spacing:6,children:[
-                for(final note in keys) ChoiceChip(label:Text(note),selected:draft.key==note,showCheckmark:false,
-                  onSelected:(_)=>update(draft.copyWith(key:note))),
-              ]),
-              picker('패드 유지',padPolicies,draft.padPolicy,(v)=>update(draft.copyWith(padPolicy:v))),
-              const Text('카운트인'),
-              SegmentedButton<int>(showSelectedIcon:false,segments:[
-                for(var n=0;n<=2;n++) ButtonSegment(value:n,label:Text(n==0?'없음':'$n마디')),
-              ],selected:{draft.countInBars},onSelectionChanged:(v)=>update(draft.copyWith(countInBars:v.first))),
-              picker('보이스팩',voicePacks,draft.voicePack,(v)=>update(draft.copyWith(voicePack:v))),
-              SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('카운트인에 클릭 포함'),
-                value:draft.countInWithClick,onChanged:(v)=>update(draft.copyWith(countInWithClick:v))),
-            ]),
-          ])))));
+    final attached = path.text.trim().isNotEmpty;
+    final theme = StageTheme.dark;
+    return Theme(
+      data: theme.copyWith(
+        inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+          labelStyle: _label,
+          floatingLabelStyle: _label,
+          errorStyle: _label.copyWith(color: StageTheme.signalRed, fontSize: 12),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            backgroundColor: StageTheme.surfaceElevated,
+            foregroundColor: StageTheme.text,
+            disabledForegroundColor: StageTheme.disabled,
+            minimumSize: const Size(0, 46),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            textStyle: _button,
+            side: _edge,
+            shape: const RoundedRectangleBorder(borderRadius: _corners),
+          ),
+        ),
+      ),
+      child: Scaffold(
+        backgroundColor: StageTheme.background,
+        appBar: AppBar(
+          backgroundColor: StageTheme.background,
+          scrolledUnderElevation: 0,
+          centerTitle: false,
+          titleSpacing: 0,
+          title: Text(
+            isNew ? '새 프리셋' : '프리셋 편집',
+            style: _value.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: StageTheme.accentWhite,
+                  foregroundColor: StageTheme.background,
+                  minimumSize: const Size(80, 38),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  textStyle: _button,
+                  shape: const StadiumBorder(),
+                ),
+                onPressed: busy ? null : save,
+                icon: const Icon(Icons.check_rounded, size: 18),
+                label: const Text('저장'),
+              ),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Form(
+            key: form,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _songInfo(),
+                      const SizedBox(height: 16),
+                      _intro(attached),
+                      const SizedBox(height: 16),
+                      _opening(attached),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

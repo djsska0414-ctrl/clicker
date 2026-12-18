@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:clicker/data/db/schema_ddl.dart';
 import 'package:clicker/data/models.dart';
 import 'package:clicker/data/repositories/clicker_repository.dart';
@@ -83,28 +81,6 @@ void main() {
     expect(db.presetsFor('a'),isEmpty);
     expect(db.sectionsFor(copy.id),isEmpty);
     expect(db.introAssets,hasLength(1));
-  });
-
-  test('버전 1 백업을 왕복하고 잘못된 복원은 원본을 훼손하지 않는다', () {
-    final backup = db.exportBackupJson();
-    final restored = InMemoryClickerRepository()..importBackupJson(backup);
-    expect(restored.exportBackupJson(),backup);
-    final json = jsonDecode(backup) as RowMap;
-    expect(json['schema_version'],1);
-    for (final change in <RowMap>[
-      {'schema_version':2},
-      {'schema_version':1.0},
-      {'setlists':[list,list]},
-      {'intro_assets':<Object>[]},
-      {'presets':[song.copyWith(bpm:301)]},
-      {'preset_sections':[section.copyWith(presetId:'미등록')]},
-      {'app_settings':[settings.copyWith(bufferSize:999)]},
-      {'app_settings':null},
-    ]) {
-      expect(() => db.importBackupJson(jsonEncode({...json,...change})),throwsFormatException);
-      expect(db.exportBackupJson(),backup);
-    }
-    expect(() => db.importBackupJson('['),throwsFormatException);
   });
 
   test('이행 어댑터는 최초에만 다섯 테이블과 색인을 생성한다',() async {

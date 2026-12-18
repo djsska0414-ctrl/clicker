@@ -1,9 +1,6 @@
-import 'dart:convert';
-
-import '../db/schema_ddl.dart';
 import '../models.dart';
 
-/// 저장은 같은 기본 키가 있으면 갱신한다. 순서 변경, 복제, 복원은 각각 하나의 작업이다.
+/// 저장은 같은 기본 키가 있으면 갱신한다. 순서 변경과 복제는 각각 하나의 작업이다.
 abstract interface class ClickerRepository {
   List<Setlist> get setlists;
   Setlist? getSetlist(String id);
@@ -30,9 +27,6 @@ abstract interface class ClickerRepository {
   AppSettings? get settings;
   void saveSettings(AppSettings value);
   void deleteSettings();
-
-  String exportBackupJson();
-  void importBackupJson(String source);
 }
 
 class _Tables {
@@ -76,7 +70,7 @@ final class InMemoryClickerRepository implements ClickerRepository {
     ));
   }
 
-  _Tables _data = _Tables();
+  final _data = _Tables();
 
   static void _require(bool condition, String message) {
     if (!condition) throw FormatException(message);
@@ -231,41 +225,4 @@ final class InMemoryClickerRepository implements ClickerRepository {
   }
   @override
   void deleteSettings() => _data.settings = null;
-
-  @override
-  String exportBackupJson() => jsonEncode({
-    'schema_version':schemaVersion,
-    'setlists':_data.lists.values.toList(),
-    'intro_assets':introAssets,
-    'presets':_data.presets.values.toList(),
-    'preset_sections':_data.sections.values.toList(),
-    'app_settings':[?settings],
-  });
-
-  @override
-  void importBackupJson(String source) {
-    try {
-      final root = jsonDecode(source) as RowMap;
-      _require(root['schema_version'] is int && root['schema_version'] == schemaVersion,
-        '지원하지 않는 백업 버전입니다.');
-      // 임시 저장소에서 키 중복과 참조 무결성까지 확인한 후 한 번만 교체한다.
-      final next = InMemoryClickerRepository();
-      void restore<T>(String table,T Function(RowMap) decode,void Function(T) save) {
-        final ids = <Object?>{};
-        for (final raw in root[table] as List<Object?>) {
-          final row = raw as RowMap;
-          _require(ids.add(row['id']), '백업에 중복된 식별자가 있습니다.');
-          save(decode(row));
-        }
-      }
-      restore('setlists',Setlist.fromJson,next.saveSetlist);
-      restore('intro_assets',IntroAsset.fromJson,next.saveIntroAsset);
-      restore('presets',Preset.fromJson,next.savePreset);
-      restore('preset_sections',PresetSection.fromJson,next.saveSection);
-      restore('app_settings',AppSettings.fromJson,next.saveSettings);
-      _data = next._data;
-    } on TypeError {
-      throw const FormatException('백업 필드가 없거나 자료형이 잘못되었습니다.');
-    }
-  }
 }

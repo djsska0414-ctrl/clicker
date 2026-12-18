@@ -1,7 +1,7 @@
 # Clicker 프로젝트 QA 검증 및 에러 리포트
 
 - **작성 일시**: 2026-12-18
-- **버전**: `v0.1.1` (MVP 코어 엔진 + Flutter 무대 UI + 로컬 DB + 전체 단위/위젯 QA 통과)
+- **버전**: `v0.2.0` (Raycast OLED 다크 리디자인 + Pretendard 폰트 번들링 + JSON 백업 기능 제거)
 - **기준 기획서**: [개발요구문서 v1.3 (Google Docs)](https://docs.google.com/document/d/1K8z3d40AaZ2i9990e7SUkpb7kvw0j4ZUSYSMt0QIDV4/edit?tab=t.0) / [SPEC_DB_AND_AUDIO_ENGINE.md](./SPEC_DB_AND_AUDIO_ENGINE.md)
 - **검증 환경**: Windows 11 (x86_64), WinLibs GCC 16.2.0 + CMake + Ninja, Flutter/Dart SDK
 
@@ -14,8 +14,8 @@
 | **C++17 엔진 빌드** | `cmake --build native/audio_engine/build` | ✅ **통과** | `clicker_audio_engine.dll`, `libclicker_audio_engine_static.a`, `clicker_engine_tests.exe` 경고/에러 0건 |
 | **C++17 오디오 QA 스위트** | `clicker_engine_tests.exe` (7개 항목) | ✅ **7/7 통과** | Zero-Drift 0.000ms, 지터 σ 0.0093ms, 클리핑 0건, 128 BPM 추정 오차 0.000 BPM |
 | **Flutter 정적 분석** | `flutter analyze` | ✅ **0 issues** | 컴파일 에러 0건, 경고 0건, info 0건 (`No issues found!`) |
-| **Flutter 단위 테스트** | `flutter test` (DB + 탭 템포) | ✅ **10/10 통과** | DB 5개 모델/CRUD/CASCADE/JSON 백업(6건) + IQR 탭 템포(4건) |
-| **Flutter 위젯 테스트** | `test/live_player_widget_test.dart` | ✅ **7/7 통과** | 초기 렌더링, BPM ±1/±0.1, 라이브 잠금, PointerDown 탭(120 BPM), 패드 토글, 곡 전환, 셋리스트/설정 진입 |
+| **Flutter 단위 테스트** | `flutter test` (DB + 탭 템포) | ✅ **9/9 통과** | DB 5개 모델/CRUD/CASCADE(5건, 백업 제거 반영) + IQR 탭 템포(4건) |
+| **Flutter 위젯 테스트** | `test/live_player_widget_test.dart` | ✅ **7/7 통과** | UX-01~05 Raycast OLED 리디자인 + 백업 메뉴 제거 검증 포함 |
 | **Android APK 실기기 빌드** | Gradle + Android SDK/NDK + Oboe | ⏳ **환경 제약** | 로컬 PC에 Android SDK/NDK/JDK 미설치로 데스크톱 오프라인 백엔드로 대체 검증 |
 
 ---
@@ -50,6 +50,11 @@
 
 ## 4. 버전 관리 이력
 
+- **`v0.2.0`**:
+  - `IMP-01`: UX-05 JSON 백업 UI/다이얼로그 및 리포지토리 백업 메서드 제거
+  - `IMP-02`: 공식 Pretendard v1.3.9 OTF 5종 번들링 및 전역 적용 (+ BPM `tabularFigures`)
+  - `IMP-03`: 루트 `DESIGN.md` 도입 및 UX-01~UX-05 전체 Raycast OLED 다크 스타일 리디자인
+  - `flutter analyze` 0 issues, `flutter test` 16/16 전 항목 통과
 - **`v0.1.1`**:
   - `ERR-03` 해결: `lib/audio/player_controller.dart` 불필요한 `dart:typed_data` import 제거 (`flutter analyze` 0 issues)
   - `ERR-04` 해결: `test/live_player_widget_test.dart` 위젯 테스트 7개 추가 (`flutter test` 17/17 통과)
