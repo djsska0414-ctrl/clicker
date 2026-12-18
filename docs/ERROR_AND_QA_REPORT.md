@@ -1,7 +1,7 @@
 # Clicker 프로젝트 QA 검증 및 에러 리포트
 
 - **작성 일시**: 2026-12-18
-- **버전**: `v0.2.0` (Raycast OLED 다크 리디자인 + Pretendard 폰트 번들링 + JSON 백업 기능 제거)
+- **버전**: `v0.3.0` (백그라운드 무중단 재생 + 대형 곡 전환 버튼 + Android Release APK 빌드 완료)
 - **기준 기획서**: [개발요구문서 v1.3 (Google Docs)](https://docs.google.com/document/d/1K8z3d40AaZ2i9990e7SUkpb7kvw0j4ZUSYSMt0QIDV4/edit?tab=t.0) / [SPEC_DB_AND_AUDIO_ENGINE.md](./SPEC_DB_AND_AUDIO_ENGINE.md)
 - **검증 환경**: Windows 11 (x86_64), WinLibs GCC 16.2.0 + CMake + Ninja, Flutter/Dart SDK
 
@@ -15,8 +15,8 @@
 | **C++17 오디오 QA 스위트** | `clicker_engine_tests.exe` (7개 항목) | ✅ **7/7 통과** | Zero-Drift 0.000ms, 지터 σ 0.0093ms, 클리핑 0건, 128 BPM 추정 오차 0.000 BPM |
 | **Flutter 정적 분석** | `flutter analyze` | ✅ **0 issues** | 컴파일 에러 0건, 경고 0건, info 0건 (`No issues found!`) |
 | **Flutter 단위 테스트** | `flutter test` (DB + 탭 템포) | ✅ **9/9 통과** | DB 5개 모델/CRUD/CASCADE(5건, 백업 제거 반영) + IQR 탭 템포(4건) |
-| **Flutter 위젯 테스트** | `test/live_player_widget_test.dart` | ✅ **7/7 통과** | UX-01~05 Raycast OLED 리디자인 + 백업 메뉴 제거 검증 포함 |
-| **Android APK 실기기 빌드** | Gradle + Android SDK/NDK + Oboe | ⏳ **환경 제약** | 로컬 PC에 Android SDK/NDK/JDK 미설치로 데스크톱 오프라인 백엔드로 대체 검증 |
+| **Flutter 위젯 테스트** | `test/live_player_widget_test.dart` | ✅ **9/9 통과** | UX-01~05 Raycast OLED + 대형 곡 전환/미리보기 + 백그라운드 서비스 양방향 동기화 검증 |
+| **Android APK 실기기 빌드** | `flutter build apk --release` | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (57.6MB, NDK 27.2 + C++17 + Oboe Prefab + Foreground Service 포함) |
 
 ---
 
@@ -44,12 +44,17 @@
 | **ERR-02** | Medium | 개발 환경 (`flutter`) | 신규 설치된 Git이 기존 셸 PATH에 미반영되어 `flutter pub get`이 무한 대기 | ✅ **해결됨** | 실행 시 시스템/사용자 PATH 재로드 및 `--no-version-check` 적용으로 해결 |
 | **ERR-03** | Low | Flutter 정적 분석 | `lib/audio/player_controller.dart:4:8`에 불필요한 `import 'dart:typed_data';` (`unnecessary_import` info 1건) | ✅ **해결됨** | `codex-dev` 위임으로 불필요한 import 제거 후 `flutter analyze` 0 issues 확인 (`v0.1.1`) |
 | **ERR-04** | Medium | Flutter UI 테스트 | `test/live_player_widget_test.dart` 작성 위임 중 OpenAI Codex 계정 사용량 한도 도달(`Exit Code 1`) | ✅ **해결됨** | 한도 리셋 후 `codex-dev` 위임으로 위젯 테스트 7개 작성 및 `flutter test` 17/17 전 항목 통과 확인 (`v0.1.1`) |
-| **ERR-05** | Info | Android 네이티브 QA | 로컬 PC에 Android SDK/NDK/JDK 미설치로 Android 실기기 Oboe(AAudio) 루프백 테스트 및 APK 빌드 미수행 | ⏳ **환경 제약** | Android Studio / SDK / NDK 설치 후 `android/app/src/main/cpp/CMakeLists.txt` 기반 빌드 및 Phase 4 실기기 QA 진행 필요 |
+| **ERR-05** | Info | Android 네이티브 QA | 로컬 PC Android SDK/NDK/JDK 미설치로 APK 빌드 미수행 | ✅ **해결됨** | OpenJDK 17 + Android CLI + SDK 36 + NDK 27.2 + CMake 3.22.1 구축 후 `flutter build apk --release` (57.6MB) 성공 (`v0.3.0`) |
 
 ---
 
 ## 4. 버전 관리 이력
 
+- **`v0.3.0`**:
+  - `IMP-04`: Android `mediaPlayback` Foreground Service(`ClickerPlaybackService.kt`) + `PARTIAL_WAKE_LOCK` + `FLAG_KEEP_SCREEN_ON` + 알림바 정지 역동기화(`background_playback_bridge.dart`)
+  - `IMP-05`: UX-01 `이전 곡`/`다음 곡` 60dp 1px 보더 다크 글래스 버튼 대형화 + 인접 곡명 미리보기 + 햅틱 피드백
+  - Android Gradle 스캐폴딩 + NDK 27.2 + Google Oboe Prefab(`libclicker_audio_engine.so`) 연동 및 `app-release.apk` (57.6MB) 빌드 검증 완료
+  - `flutter analyze` 0 issues, `flutter test` 18/18 전체 통과
 - **`v0.2.0`**:
   - `IMP-01`: UX-05 JSON 백업 UI/다이얼로그 및 리포지토리 백업 메서드 제거
   - `IMP-02`: 공식 Pretendard v1.3.9 OTF 5종 번들링 및 전역 적용 (+ BPM `tabularFigures`)

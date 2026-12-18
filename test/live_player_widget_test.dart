@@ -4,6 +4,7 @@ import 'package:clicker/ui/screens/live_player_screen.dart';
 import 'package:clicker/ui/screens/setlist_manager_screen.dart';
 import 'package:clicker/ui/screens/settings_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _pumpApp(WidgetTester tester) async {
@@ -106,6 +107,105 @@ void main() {
     expect(find.text('새벽의 시작'), findsOneWidget);
     expect(find.text('112.0'), findsOneWidget);
     expect(find.text('1 / 3'), findsOneWidget);
+  });
+
+  testWidgets('곡 이동 버튼에 인접 곡명과 첫 곡, 마지막 곡 안내를 표시한다', (tester) async {
+    await _pumpApp(tester);
+    final haptics = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'HapticFeedback.vibrate') haptics.add(call.arguments);
+        return null;
+      },
+    );
+
+    void expectPreview(String label, String title, {bool enabled = true}) {
+      final button = find.widgetWithText(OutlinedButton, label);
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(60));
+      expect(tester.widget<OutlinedButton>(button).enabled, enabled);
+      final preview = tester.widget<Text>(
+        find.descendant(of: button, matching: find.text(title)),
+      );
+      expect(preview.maxLines, 1);
+      expect(preview.overflow, TextOverflow.ellipsis);
+    }
+
+    expectPreview('이전 곡', '첫 곡', enabled: false);
+    expectPreview('다음 곡', '파도 위에서');
+    await _tapText(tester, '다음 곡');
+    expectPreview('이전 곡', '새벽의 시작');
+    expectPreview('다음 곡', '다시 만날 때');
+
+    await _tapText(tester, '잠금');
+    expectPreview('이전 곡', '새벽의 시작', enabled: false);
+    expectPreview('다음 곡', '다시 만날 때', enabled: false);
+    await _tapText(tester, '잠금 해제');
+    await _tapText(tester, '다음 곡');
+    expectPreview('이전 곡', '파도 위에서');
+    expectPreview('다음 곡', '마지막 곡', enabled: false);
+    expect(find.text('3 / 3'), findsOneWidget);
+    expect(haptics, List.filled(2, 'HapticFeedbackType.selectionClick'));
+  });
+
+  testWidgets('재생과 곡 변경을 서비스에 전달하고 네이티브 정지 요청을 반영한다', (tester) async {
+    const channel = MethodChannel('com.clicker/background_playback');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final calls = <MethodCall>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+
+    void expectCall(String method, [Object? arguments]) {
+      expect(calls.single.method, method);
+      expect(calls.single.arguments, arguments);
+      calls.clear();
+    }
+
+    await _pumpApp(tester);
+    final screen = tester.widget<LivePlayerScreen>(find.byType(LivePlayerScreen));
+    final controller = screen.controller;
+    expectCall('setKeepScreenOn', {'enabled': true});
+
+    await tester.tap(find.text('재생'));
+    await tester.pump();
+    expectCall('startService', {'title': '새벽의 시작', 'bpm': 112.0});
+    expect(find.text('정지'), findsOneWidget);
+
+    controller.changeBpm(113.5);
+    expectCall('updateService', {'title': '새벽의 시작', 'bpm': 113.5});
+    controller.move(1);
+    expectCall('updateService', {'title': '파도 위에서', 'bpm': 84.0});
+    controller.repository.saveSettings(
+      controller.settings.copyWith(wakeLock: false),
+    );
+    controller.refresh();
+    expectCall('setKeepScreenOn', {'enabled': false});
+    expect(controller.playing, isTrue);
+
+    await tester.pump();
+    await tester.tap(find.text('정지'));
+    await tester.pump();
+    expectCall('stopService');
+    expect(controller.playing, isFalse);
+
+    await tester.tap(find.text('재생'));
+    await tester.pump();
+    expectCall('startService', {'title': '파도 위에서', 'bpm': 84.0});
+    final stopRequest = channel.codec.encodeMethodCall(
+      const MethodCall('onStopRequested'),
+    );
+    final response = messenger.handlePlatformMessage(channel.name, stopRequest, null);
+    await tester.pump();
+    expect(await response, isNotNull);
+    expectCall('stopService');
+    expect(controller.playing, isFalse);
+    expect(find.text('재생'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expectCall('stopService');
+    expect(await messenger.handlePlatformMessage(channel.name, stopRequest, null), isNull);
   });
 
   testWidgets('셋리스트 관리에서 곡을 선택한 뒤 설정 화면을 연다', (tester) async {

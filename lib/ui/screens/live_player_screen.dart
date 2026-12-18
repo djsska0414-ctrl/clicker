@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import '../../audio/player_controller.dart';
 import '../../data/models.dart';
@@ -453,29 +454,78 @@ class LivePlayerScreen extends StatelessWidget {
   }
 
   Widget _navigation() {
+    final songs = controller.songs;
     final index = controller.index;
-    final total = controller.songs.length;
+    final previous = index > 0 ? songs[index - 1] : null;
+    final next = index >= 0 && index + 1 < songs.length ? songs[index + 1] : null;
     return Row(
       children: [
         Expanded(
-          child: TextButton.icon(
-            onPressed: controller.locked || index <= 0 ? null : () => controller.move(-1),
-            icon: const Icon(Icons.skip_previous),
-            label: const Text('이전 곡'),
-          ),
+          child: _songButton(previous: true, song: previous),
         ),
-        Text(
-          '${index + 1} / $total',
-          style: _label.copyWith(color: StageTheme.mutedText),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: _badge('${index + 1} / ${songs.length}', StageTheme.text),
         ),
         Expanded(
-          child: TextButton.icon(
-            onPressed: controller.locked || index + 1 >= total ? null : () => controller.move(1),
-            icon: const Icon(Icons.skip_next),
-            label: const Text('다음 곡'),
-          ),
+          child: _songButton(previous: false, song: next),
         ),
       ],
+    );
+  }
+
+  Widget _songButton({required bool previous, required Preset? song}) {
+    final enabled = song != null && !controller.locked;
+    final boundary = previous ? '첫 곡' : '마지막 곡';
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(72, 72),
+        visualDensity: VisualDensity.standard,
+        padding: const EdgeInsets.all(8),
+        backgroundColor: _glass,
+        disabledBackgroundColor: _glass,
+        foregroundColor: StageTheme.text,
+        disabledForegroundColor: StageTheme.disabled,
+        side: _glassShape.side,
+        shape: _glassShape,
+        textStyle: _label.copyWith(fontSize: 17),
+      ),
+      onPressed: enabled
+          ? () async {
+              controller.move(previous ? -1 : 1);
+              await HapticFeedback.selectionClick();
+            }
+          : null,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            textDirection: previous ? TextDirection.ltr : TextDirection.rtl,
+            children: [
+              Icon(previous ? Icons.skip_previous : Icons.skip_next, size: 24),
+              const SizedBox(width: 4),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(previous ? '이전 곡' : '다음 곡'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            song?.title ?? (controller.current == null ? '' : boundary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _label.copyWith(
+              color: StageTheme.mutedText,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

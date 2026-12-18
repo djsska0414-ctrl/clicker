@@ -3,23 +3,34 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 
 import '../data/models/clicker_models.dart';
 import '../data/repositories/clicker_repository.dart';
 import '../domain/tap_tempo_calculator.dart';
 import 'audio_engine_adapter.dart';
+import 'background_playback_bridge.dart';
 
 class PlayerController extends ChangeNotifier {
-  PlayerController(this.repository,{AudioEngineAdapter? engine,Clock? clock})
-    : _ownsEngine = engine==null, tempo=TapTempoCalculator(clock:clock) {
+  PlayerController(
+    this.repository, {
+    AudioEngineAdapter? engine,
+    Clock? clock,
+    BackgroundPlaybackBridge? backgroundBridge,
+  }) : _ownsEngine = engine == null,
+       _backgroundBridge =
+           backgroundBridge ?? MethodChannelBackgroundPlaybackBridge(),
+       tempo = TapTempoCalculator(clock: clock) {
     _connect(engine ?? _newEngine());
+    _backgroundBridge.setOnStopRequested(stop);
     refresh();
   }
 
   final ClickerRepository repository;
   final TapTempoCalculator tempo;
   final bool _ownsEngine;
+  final BackgroundPlaybackBridge _backgroundBridge;
+  bool _serviceActive = false;
+  bool? _wakeLock;
   late AudioEngineAdapter engine;
   StreamSubscription<BeatEventData>? _subscription;
   Preset? current;
@@ -62,17 +73,36 @@ class PlayerController extends ChangeNotifier {
   }
 
   void refresh([Preset? selected]) {
-    stop();
-    if(_ownsEngine && _buffer!=settings.bufferSize) {
+    final wakeLock = settings.wakeLock;
+    if (_wakeLock != wakeLock) {
+      _wakeLock = wakeLock;
+      unawaited(_backgroundBridge.setKeepScreenOn(wakeLock));
+    }
+
+    final id = selected?.id ?? current?.id;
+    final song = (id == null ? null : repository.getPreset(id)) ??
+        repository.setlists.expand((s) => repository.presetsFor(s.id)).firstOrNull;
+    final rebuildEngine = _ownsEngine && _buffer != settings.bufferSize;
+    if (!rebuildEngine && identical(song, current) && (playing || loading)) {
+      notifyListeners();
+      return;
+    }
+
+    // 곡 전환 중에는 오디오 엔진만 초기화하고 재생 서비스는 유지한다.
+    _resetPlayback();
+    if (rebuildEngine) {
       unawaited(_subscription?.cancel());
       engine.dispose();
       _connect(_newEngine());
     }
-    final id=selected?.id ?? current?.id;
-    current=id==null ? null : repository.getPreset(id);
-    current ??= repository.setlists.expand((s)=>repository.presetsFor(s.id)).firstOrNull;
-    warning=null;
+    current = song;
+    warning = null;
     tempo.reset();
+    if (_serviceActive && song != null) {
+      unawaited(_start(song));
+      return;
+    }
+    _stopService();
     notifyListeners();
   }
 
@@ -90,10 +120,15 @@ class PlayerController extends ChangeNotifier {
   }
 
   void _save(Preset value) {
+    final previous = current;
     repository.savePreset(value);
-    current=value;
+    current = value;
+    if (playing && (previous?.bpm != value.bpm || previous?.title != value.title)) {
+      _syncService(value);
+    }
     notifyListeners();
   }
+
   void changeBpm(double bpm) {
     if(locked || current==null) return;
     final value=TapTempoCalculator.normalizeBpm(bpm);
@@ -130,15 +165,19 @@ class PlayerController extends ChangeNotifier {
     _save(next);
   }
 
-  // 기기별 화면 유지 처리는 호스트가 제공할 때만 요청한다.
-  Future<void> _wake(bool active) async {
-    try {
-      await const MethodChannel('clicker/screen').invokeMethod<void>('setWakeLock',active);
-    } on MissingPluginException {
-      return;
-    } on PlatformException {
-      return;
+  void _syncService(Preset song) {
+    if (_serviceActive) {
+      unawaited(_backgroundBridge.updateService(title: song.title, bpm: song.bpm));
+    } else {
+      _serviceActive = true;
+      unawaited(_backgroundBridge.startService(title: song.title, bpm: song.bpm));
     }
+  }
+
+  void _stopService() {
+    if (!_serviceActive) return;
+    _serviceActive = false;
+    unawaited(_backgroundBridge.stopService());
   }
 
   void _setSound(String sound) {
@@ -163,60 +202,74 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> togglePlay() async {
-    if(playing || loading) {
+    if (playing || loading) {
       stop();
       return;
     }
-    final song=current;
-    if(song==null) return;
-    final request=++_generation;
-    warning=null;
+    final song = current;
+    if (song != null) await _start(song);
+  }
+
+  Future<void> _start(Preset song) async {
+    final request = ++_generation;
+    warning = null;
     try {
       engine.clearIntro();
       engine.applyPreset(song);
       _setSound(song.sound);
-      final asset=song.hasIntro ? repository.getIntroAsset(song.introAssetId!) : null;
-      if(asset!=null) {
-        loading=true;
+      final asset = song.hasIntro
+          ? repository.getIntroAsset(song.introAssetId!)
+          : null;
+      if (asset != null) {
+        loading = true;
         notifyListeners();
         try {
-          await engine.loadIntro(asset,song);
+          await engine.loadIntro(asset, song);
         } on Exception {
-          if(request!=_generation) return;
-          warning='인트로를 읽을 수 없어 대체 오프닝으로 재생합니다.';
+          if (request != _generation) return;
+          warning = '인트로를 읽을 수 없어 대체 오프닝으로 재생합니다.';
         }
       }
-      if(request!=_generation) return;
+      if (request != _generation) return;
       engine.start();
-      if(settings.wakeLock) unawaited(_wake(true));
+      _syncService(current ?? song);
     } on StateError {
-      warning='오디오 장치를 시작할 수 없습니다.';
+      if (request != _generation) return;
+      _stopService();
+      warning = '오디오 장치를 시작할 수 없습니다.';
     } finally {
-      if(request==_generation){
-        loading=false;
+      if (request == _generation) {
+        loading = false;
         notifyListeners();
       }
     }
   }
-  void stop() {
+
+  void _resetPlayback() {
     _generation++;
     _pulse?.cancel();
-    if(playing) unawaited(_wake(false));
     engine.stop();
     engine.clearIntro();
-    loading=flashing=false;
-    beat=null;
+    loading = flashing = false;
+    beat = null;
+  }
+
+  void stop() {
+    _stopService();
+    _resetPlayback();
     notifyListeners();
   }
+
   @override
   void dispose() {
     _generation++;
     _pulse?.cancel();
     _tapPulse?.cancel();
     unawaited(_subscription?.cancel());
-    if(playing) unawaited(_wake(false));
+    unawaited(_backgroundBridge.stopService());
+    _backgroundBridge.dispose();
     engine.stop();
-    if(_ownsEngine) engine.dispose();
+    if (_ownsEngine) engine.dispose();
     super.dispose();
   }
 }
