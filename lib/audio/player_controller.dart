@@ -242,9 +242,11 @@ class PlayerController extends ChangeNotifier {
             _cueCountdownBar == event.barNumber) {
           final song = current;
           if (song != null && song.sectionVoiceCue) {
-            final remaining = song.numerator - event.beatNumber + 1;
-            if (remaining >= 1 && remaining <= 3) {
-              _triggerVoiceCountdown(remaining);
+            final voiceNum = song.numerator <= 4
+                ? event.beatNumber
+                : (event.beatNumber - (song.numerator - 4));
+            if (voiceNum >= 1 && voiceNum <= 4) {
+              _triggerVoiceCountdown(voiceNum);
             }
           }
         }

@@ -548,8 +548,10 @@ final class SimulatedAudioEngineAdapter extends _Playback {
           if (beat == 1) {
             triggeredCues.add(_countInSectionCue);
           } else {
-            final left = _accents.length - beat + 1;
-            if (left >= 1 && left <= 3) triggeredVoices.add(left);
+            final voiceNum = _accents.length <= 4
+                ? beat
+                : (beat - (_accents.length - 4));
+            if (voiceNum >= 1 && voiceNum <= 4) triggeredVoices.add(voiceNum);
           }
         }
         _emit(BeatEventData(

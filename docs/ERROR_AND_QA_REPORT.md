@@ -1,7 +1,7 @@
 # Clicker 프로젝트 QA 검증 및 에러 리포트
 
-- **작성 일시**: 2026-12-19
-- **버전**: `v2.1.1` (카운트인 첫 섹션 `Ready + 3-2-1` 보이스 큐 + 섹션 타임라인 편집 화면 한국어 복원·영어 섹션명 유지)
+- **작성 일시**: 2026-12-20
+- **버전**: `v2.1.2` (정방향 보이스 카운트 `2-3-4` / 5박 이상 `1-2-3-4` + 섹션 편집 드래그 앤 드롭 전용 슬림 카드)
 - **기준 기획서**: [개발요구문서 v1.3 (Google Docs)](https://docs.google.com/document/d/1K8z3d40AaZ2i9990e7SUkpb7kvw0j4ZUSYSMt0QIDV4/edit?tab=t.0) / [SPEC_DB_AND_AUDIO_ENGINE.md](./SPEC_DB_AND_AUDIO_ENGINE.md)
 - **검증 환경**: Windows 11 (x86_64), WinLibs GCC 16.2.0 + CMake + Ninja, Flutter/Dart SDK
 
@@ -14,8 +14,8 @@
 | **C++17 엔진 빌드** | `cmake --build native/audio_engine/build` | ✅ **통과** | `clicker_audio_engine.dll`, `libclicker_audio_engine_static.a`, `clicker_engine_tests.exe` 경고/에러 0건 |
 | **C++17 오디오 QA 스위트** | `clicker_engine_tests.exe` (7개 항목) | ✅ **7/7 통과** | Zero-Drift 0.000ms, 지터 σ 0.0093ms, 클리핑 0건, 128 BPM 추정 오차 0.000 BPM |
 | **Flutter 정적 분석** | `flutter analyze` | ✅ **0 issues** | 컴파일 에러 0건, 경고 0건, info 0건 (`No issues found!`) |
-| **Flutter 단위·위젯 테스트** | `flutter test` (전체 6개 스위트) | ✅ **52/52 통과** | DB(5) + 영구저장(5) + 탭 템포(4) + 섹션 엔진/Ready·3-2-1(13) + 라이브 플레이어(15) + 섹션 타임라인·카드 편집·1페이지·인트로 삭제(10) |
-| **Android APK 실기기 빌드** | `flutter build apk --release` | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (64.6MB, 80개 오프라인 WAV 에셋 + C++17 16슬롯 큐·Ready 카운트인 + Oboe + Foreground Service) |
+| **Flutter 단위·위젯 테스트** | `flutter test` (전체 6개 스위트) | ✅ **53/53 통과** | DB(5) + 영구저장(5) + 탭 템포(4) + 섹션 엔진/정방향 카운트(14) + 라이브 플레이어(15) + 섹션 타임라인·드래그 전용 카드·1페이지·인트로 삭제(10) |
+| **Android APK 실기기 빌드** | `flutter build apk --release` | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (64.7MB, 80개 오프라인 WAV 에셋 + C++17 정방향 카운트·Ready 카운트인 + Oboe + Foreground Service) |
 
 ---
 
@@ -51,6 +51,10 @@
 
 ## 4. 버전 관리 이력
 
+- **`v2.1.2` (정방향 보이스 카운트 & 드래그 전용 슬림 카드)**:
+  - 카운트인(`Ready`/사전 선택 섹션) 및 섹션 전환 직전 마디 보이스 카운트를 `3-2-1`에서 정방향으로 변경: 4/4 `2-3-4`, 3/4 `2-3`, 2/4 `2`, 5박 이상(5/4·6/8·7/8 등)은 마지막 4박에 `1-2-3-4` 재생
+  - `SectionEditorScreen` 카드의 좌/우 이동 화살표 버튼 제거 및 드래그 앤 드롭 전용 2단 슬림 카드로 개편
+  - C++17 QA 7/7, `flutter analyze` 0 issues, `flutter test` 53/53 통과, `app-release.apk` 빌드 완료
 - **`v2.1.1` (카운트인 `Ready + 3-2-1` 및 섹션 편집 한국어 UI 복원)**:
   - `ready.wav` 남/여 영어 48kHz WAV 2종 생성 및 큐 슬롯 `9` 로드
   - C++17 엔진 `clicker_engine_set_count_in_section_cue` FFI 추가: 카운트인 첫 번째 섹션 시작 시 `1-2-3-4` 겹침 없이 `Ready → 3 → 2 → 1` 샘플 정밀도 재생 (중간 섹션 사전 선택 시 해당 섹션명 + `3-2-1`)

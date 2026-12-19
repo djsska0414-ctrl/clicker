@@ -119,7 +119,7 @@ void main() {
     await tester.pump(beat);
     expect(player.beat!.isCountIn, isTrue);
     expect(engine.triggeredCues, [readyCueIndex]);
-    expect(engine.triggeredVoices, [1]);
+    expect(engine.triggeredVoices, [2]);
 
     await tester.pump(beat);
     expect(player.currentSectionIndex, 0);
@@ -127,14 +127,14 @@ void main() {
     expect(player.remainingBarsInSection, 1);
     await tester.pump(beat);
     expect(engine.triggeredCues, [readyCueIndex]);
-    expect(engine.triggeredVoices, [1]);
+    expect(engine.triggeredVoices, [2]);
     await tester.pump(beat);
     expect(player.currentSectionBar, 2);
     expect(player.remainingBarsInSection, 0);
     expect(engine.triggeredCues, [readyCueIndex, 1]);
-    expect(engine.triggeredVoices, [1]);
+    expect(engine.triggeredVoices, [2]);
     await tester.pump(beat);
-    expect(engine.triggeredVoices, [1, 1]);
+    expect(engine.triggeredVoices, [2, 2]);
     await tester.pump(beat);
     expect(player.currentSection?.id, 'v');
     expect(player.nextSection, isNull);
@@ -143,7 +143,7 @@ void main() {
     expect(player.playing, isFalse);
     expect(player.currentSectionIndex, isNull);
     expect(engine.triggeredCues, [readyCueIndex, 1]);
-    expect(engine.triggeredVoices, [1, 1]);
+    expect(engine.triggeredVoices, [2, 2]);
   });
 
   void prepareCountIn({int bars = 1, bool sectionVoiceCue = true}) {
@@ -163,18 +163,18 @@ void main() {
     expect(engine.triggeredCues, [cue]);
     expect(engine.triggeredVoices, isEmpty);
     await tester.pump(beat);
-    expect(engine.triggeredVoices, [3]);
+    expect(engine.triggeredVoices, [2]);
     await tester.pump(beat);
-    expect(engine.triggeredVoices, [3, 2]);
+    expect(engine.triggeredVoices, [2, 3]);
     await tester.pump(beat);
     expect(player.beat!.isCountIn, isTrue);
     expect(engine.triggeredCues, [cue]);
-    expect(engine.triggeredVoices, [3, 2, 1]);
+    expect(engine.triggeredVoices, [2, 3, 4]);
     await tester.pump(beat);
     expect(player.beat!.isCountIn, isFalse);
   }
 
-  testWidgets('4/4박자 Intro 앞 한 마디 카운트인에 Ready와 3, 2, 1을 안내한다', (tester) async {
+  testWidgets('4/4박자 Intro 앞 한 마디 카운트인에 Ready와 2, 3, 4를 안내한다', (tester) async {
     prepareCountIn();
     await player.togglePlay();
     await tester.pump();
@@ -183,7 +183,7 @@ void main() {
     player.stop();
   });
 
-  testWidgets('4/4박자 두 마디 카운트인 중 둘째 마디에만 Ready와 3, 2, 1이 나온다', (tester) async {
+  testWidgets('4/4박자 두 마디 카운트인 중 둘째 마디에만 Ready와 2, 3, 4가 나온다', (tester) async {
     prepareCountIn(bars: 2);
     await player.togglePlay();
     await tester.pump();
@@ -200,7 +200,7 @@ void main() {
     player.stop();
   });
 
-  testWidgets('4/4박자 카운트인에서 미리 선택한 Chorus와 3, 2, 1을 안내한다', (tester) async {
+  testWidgets('4/4박자 카운트인에서 미리 선택한 Chorus와 2, 3, 4를 안내한다', (tester) async {
     prepareCountIn();
     player.tapSectionCard(2);
     await player.togglePlay();
@@ -210,7 +210,7 @@ void main() {
     player.stop();
   });
 
-  testWidgets('4/4박자에서 섹션 안내를 끄면 카운트인에 큐와 카운트다운이 모두 없다', (tester) async {
+  testWidgets('4/4박자에서 섹션 안내를 끄면 카운트인에 큐와 숫자 음성이 모두 없다', (tester) async {
     prepareCountIn(sectionVoiceCue: false);
     await player.togglePlay();
     await tester.pump();
@@ -247,7 +247,7 @@ void main() {
     expect(engine.triggeredCues, [3]);
     expect(engine.triggeredVoices, isEmpty);
     await tester.pump(beat);
-    expect(engine.triggeredVoices, [1]);
+    expect(engine.triggeredVoices, [2]);
     await tester.pump(beat);
     await tester.pump(bar);
     expect(player.currentSectionBar, 2);
@@ -261,7 +261,7 @@ void main() {
     await tester.pump(bar);
     expect(player.currentSectionBar, 2);
     expect(engine.triggeredCues, [3]);
-    expect(engine.triggeredVoices, [1]);
+    expect(engine.triggeredVoices, [2]);
     player.stop();
   });
 
@@ -310,46 +310,60 @@ void main() {
     expect(engine.triggeredVoices, isEmpty);
   }
 
-  testWidgets('4/4박자에서 첫 박에 섹션을 안내하고 2~4박에 3, 2, 1을 센다', (tester) async {
+  testWidgets('4/4박자에서 첫 박에 섹션을 안내하고 2~4박에 2, 3, 4를 센다', (tester) async {
     await startVerse(tester, 4, 4);
     await tester.pump(beat);
-    expect(engine.triggeredVoices, [3]);
+    expect(engine.triggeredVoices, [2]);
     await tester.pump(beat);
-    expect(engine.triggeredVoices, [3, 2]);
+    expect(engine.triggeredVoices, [2, 3]);
     await tester.pump(beat);
-    expect(engine.triggeredVoices, [3, 2, 1]);
+    expect(engine.triggeredVoices, [2, 3, 4]);
     expect(engine.triggeredCues, [3]);
     player.stop();
   });
 
-  testWidgets('3/4박자에서 첫 박에 섹션을 안내하고 2~3박에 2, 1을 센다', (tester) async {
+  testWidgets('3/4박자에서 첫 박에 섹션을 안내하고 2~3박에 2, 3을 센다', (tester) async {
     await startVerse(tester, 3, 4);
     await tester.pump(beat);
     expect(engine.triggeredVoices, [2]);
     await tester.pump(beat);
-    expect(engine.triggeredVoices, [2, 1]);
+    expect(engine.triggeredVoices, [2, 3]);
     expect(engine.triggeredCues, [3]);
     player.stop();
   });
 
-  testWidgets('6/8박자에서 첫 박에 섹션을 안내하고 4~6박에 3, 2, 1을 센다', (tester) async {
+  testWidgets('5/4박자에서 첫 박에 섹션을 안내하고 2~5박에 1, 2, 3, 4를 센다', (tester) async {
+    await startVerse(tester, 5, 4);
+    await tester.pump(beat);
+    expect(engine.triggeredVoices, [1]);
+    await tester.pump(beat);
+    expect(engine.triggeredVoices, [1, 2]);
+    await tester.pump(beat);
+    expect(engine.triggeredVoices, [1, 2, 3]);
+    await tester.pump(beat);
+    expect(engine.triggeredVoices, [1, 2, 3, 4]);
+    expect(engine.triggeredCues, [3]);
+    player.stop();
+  });
+
+  testWidgets('6/8박자에서 첫 박에 섹션을 안내하고 3~6박에 1, 2, 3, 4를 센다', (tester) async {
     const eighth = Duration(milliseconds: 250);
     await startVerse(tester, 6, 8);
     await tester.pump(eighth);
     expect(engine.triggeredVoices, isEmpty);
     await tester.pump(eighth);
-    expect(engine.triggeredVoices, isEmpty);
+    expect(engine.triggeredVoices, [1]);
     await tester.pump(eighth);
-    expect(engine.triggeredVoices, [3]);
+    expect(engine.triggeredVoices, [1, 2]);
     await tester.pump(eighth);
-    expect(engine.triggeredVoices, [3, 2]);
+    expect(engine.triggeredVoices, [1, 2, 3]);
     await tester.pump(eighth);
-    expect(engine.triggeredVoices, [3, 2, 1]);
+    expect(engine.triggeredVoices, [1, 2, 3, 4]);
     expect(engine.triggeredCues, [3]);
     player.stop();
   });
 
-  testWidgets('섹션 안내를 끄면 다음 섹션으로 넘어갈 때까지 큐와 카운트다운이 모두 없다', (tester) async {
+  testWidgets('섹션 안내를 끄면 다음 섹션으로 넘어갈 때까지 큐와 숫자 음성이 모두 없다', (tester) async {
     await startVerse(tester, 4, 4, sectionVoiceCue: false);
     await tester.pump(beat * 4);
     expect(player.currentSection?.id, 'c');

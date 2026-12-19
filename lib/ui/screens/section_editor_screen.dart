@@ -154,6 +154,13 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
   Widget _cardHeader(int index, PresetSection section) {
     return Row(
       children: [
+        const Icon(
+          Icons.drag_indicator_rounded,
+          size: 16,
+          color: StageTheme.mutedText,
+          semanticLabel: '길게 눌러 드래그하여 순서 변경',
+        ),
+        const SizedBox(width: 2),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
           decoration: BoxDecoration(
@@ -225,32 +232,6 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
     );
   }
 
-  Widget _orderControls(int index) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        IconButton(
-          tooltip: '앞으로 이동',
-          icon: const Icon(Icons.chevron_left_rounded),
-          onPressed: index == 0 ? null : () => _reorder(index, index - 1),
-        ),
-        const Icon(
-          Icons.drag_indicator_rounded,
-          size: 20,
-          color: StageTheme.disabled,
-          semanticLabel: '길게 눌러 드래그하여 순서 변경',
-        ),
-        IconButton(
-          tooltip: '뒤로 이동',
-          icon: const Icon(Icons.chevron_right_rounded),
-          onPressed: index == _sections.length - 1
-              ? null
-              : () => _reorder(index, index + 1),
-        ),
-      ],
-    );
-  }
-
   Widget _sectionCard(int index, {required bool highlighted}) {
     final section = _sections[index];
     return Card(
@@ -271,13 +252,12 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               _cardHeader(index, section),
               _barStepper(index, section),
-              _orderControls(index),
             ],
           ),
         ),
@@ -371,7 +351,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
           const SizedBox(height: 20),
           _option(
             '섹션 전환 시 보이스 안내',
-            '카운트인(Ready) 및 전환 직전 마디에 보이스 + 3-2-1 재생',
+            '카운트인(Ready) 및 전환 직전 마디에 보이스 + 2-3-4(5박 이상 1-2-3-4) 재생',
             _voiceCue,
             (value) => setState(() => _voiceCue = value),
           ),

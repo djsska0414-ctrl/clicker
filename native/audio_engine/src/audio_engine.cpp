@@ -416,9 +416,11 @@ void AudioEngine::onBeat() noexcept {
             if (beat_ == 1) {
                 trigger(cues_[current_.countInSectionCue], &Settings::voice);
             } else {
-                const int32_t remaining = current_.numerator - beat_ + 1;
-                if (remaining >= 1 && remaining <= 3)
-                    trigger(voices_[remaining - 1], &Settings::voice);
+                const int32_t voiceNum = current_.numerator <= 4
+                    ? beat_
+                    : (beat_ - (current_.numerator - 4));
+                if (voiceNum >= 1 && voiceNum <= 4)
+                    trigger(voices_[voiceNum - 1], &Settings::voice);
             }
         } else {
             trigger(voices_[beat_ - 1], &Settings::voice);

@@ -138,7 +138,7 @@ void main() {
     expect(player.beat!.isCountIn, isTrue);
     expect(player.currentSectionIndex, isNull);
     expect(engine.triggeredCues, [readyCueIndex]);
-    expect(engine.triggeredVoices, [3, 2, 1]);
+    expect(engine.triggeredVoices, [2, 3, 4]);
 
     void check(int bar, int beat, int index, int sectionBar, int remaining) {
       final BeatEventData event = player.beat!;
@@ -162,7 +162,7 @@ void main() {
     player.stop();
   });
 
-  testWidgets('4/4 마지막 마디에 다음 섹션의 영어 큐와 3, 2, 1을 한 박씩 재생한다', (tester) async {
+  testWidgets('4/4 마지막 마디에 다음 섹션의 영어 큐와 2, 3, 4를 한 박씩 재생한다', (tester) async {
     final player = _player(InMemoryClickerRepository());
     final engine = player.engine as SimulatedAudioEngineAdapter;
     final parts = _sections(List.filled(_labels.length, 2));
@@ -182,7 +182,7 @@ void main() {
       expect(player.currentSectionBar, 2);
       expect(engine.triggeredCues, cues.take(i + 1));
       expect(engine.triggeredVoices, voices);
-      for (final count in [3, 2, 1]) {
+      for (final count in [2, 3, 4]) {
         await tester.pump(_beat);
         voices.add(count);
         expect(engine.triggeredVoices, voices);
@@ -191,7 +191,7 @@ void main() {
       expect(player.currentSectionIndex, i + 1);
       expect(engine.triggeredCues, cues.take(i + 1));
     }
-    // 다음 섹션이 없으면 마지막 마디에도 큐와 카운트다운이 없다.
+    // 다음 섹션이 없으면 마지막 마디에도 큐와 숫자 음성이 없다.
     await tester.pump(_bar + _beat * 3);
     expect(engine.triggeredCues, cues);
     expect(engine.triggeredVoices, voices);
@@ -226,6 +226,19 @@ void main() {
     Finder inCard(String label, Finder target) =>
         find.descendant(of: find.widgetWithText(Card, label), matching: target);
 
+    Future<void> dragCard(String from, String to) async {
+      final source = find.widgetWithText(LongPressDraggable<int>, from);
+      final target = find.widgetWithText(LongPressDraggable<int>, to);
+      await tester.ensureVisible(source);
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(tester.getCenter(source));
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveTo(tester.getCenter(target));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
     for (final chip in [
       '+ Intro',
       '+ Chorus',
@@ -237,6 +250,8 @@ void main() {
       await tapInEditor(find.text(chip));
     }
     expect(find.byTooltip('섹션 삭제'), findsNWidgets(6));
+    expect(find.byTooltip('앞으로 이동'), findsNothing);
+    expect(find.byTooltip('뒤로 이동'), findsNothing);
     final intro = tester.getRect(find.widgetWithText(Card, 'Intro'));
     final chorus = tester.getRect(find.widgetWithText(Card, 'Chorus'));
     expect(chorus.top, intro.top);
@@ -246,9 +261,9 @@ void main() {
     expect(inCard('Pre', find.text('5마디')), findsOneWidget);
     await tapInEditor(inCard('Chorus', find.byTooltip('한 마디 줄이기')));
     expect(inCard('Chorus', find.text('7마디')), findsOneWidget);
-    await tapInEditor(inCard('Pre', find.byTooltip('앞으로 이동')));
+    await dragCard('Pre', 'Chorus');
     expect(inCard('Pre', find.text('02')), findsOneWidget);
-    await tapInEditor(inCard('Outro', find.byTooltip('뒤로 이동')));
+    await dragCard('Outro', 'Solo');
     expect(inCard('Outro', find.text('06')), findsOneWidget);
     await tapInEditor(inCard('Interlude', find.byTooltip('섹션 삭제')));
     expect(find.widgetWithText(Card, 'Interlude'), findsNothing);
