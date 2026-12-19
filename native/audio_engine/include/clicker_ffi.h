@@ -74,11 +74,11 @@ CLICKER_API int32_t clicker_engine_set_volumes(
 /* 키는 도부터 반음 순서, 지속 모드는 0 자동 감쇠, 1 지속이다. */
 CLICKER_API int32_t clicker_engine_set_pad_config(
     ClickerEngineHandle handle, int32_t key_index_0_to_11, int32_t enabled, int32_t sustain_mode);
-/* 두 함수는 생성한 핸들의 주소를 받는다. 정지 중에 엔진 샘플레이트의 모노 루프를 복사한다. */
+/* 정지 중에 엔진 샘플레이트의 모노 루프를 복사한다. */
 CLICKER_API int32_t clicker_engine_load_pad_pcm(
-    ClickerEngineHandle* handle, int32_t key_index_0_to_11, const float* mono_pcm, int32_t frame_count);
+    ClickerEngineHandle handle, int32_t key_index_0_to_11, const float* mono_pcm, int32_t frame_count);
 /* 음수는 계속 유지한다. 0은 정규 첫 박에서, 양수는 해당 박 수가 지난 뒤 1.5초간 감쇠한다. */
-CLICKER_API int32_t clicker_engine_set_pad_sustain_beats(ClickerEngineHandle* handle, int32_t sustain_beats);
+CLICKER_API int32_t clicker_engine_set_pad_sustain_beats(ClickerEngineHandle handle, int32_t sustain_beats);
 CLICKER_API int32_t clicker_engine_toggle_pad(ClickerEngineHandle handle, int32_t active);
 CLICKER_API int32_t clicker_engine_set_count_in_config(
     ClickerEngineHandle handle, int32_t bars, int32_t with_click);
@@ -96,12 +96,12 @@ CLICKER_API int32_t clicker_engine_load_click_pcm(
     ClickerEngineHandle handle, int32_t accent_level, const float* mono_pcm, int32_t frame_count);
 CLICKER_API int32_t clicker_engine_load_voice_pcm(
     ClickerEngineHandle handle, int32_t beat_number_1_to_16, const float* mono_pcm, int32_t frame_count);
-/* 두 함수는 핸들의 주소를 받는다. 0 인트로, 1 벌스, 2 코러스, 3 브리지, 4 섹션이다.
+/* 0 인트로, 1 벌스, 2 코러스, 3 브리지, 4 섹션이다.
    정지 중에 엔진 샘플레이트의 모노 음원을 최대 10초까지 복사한다. */
 CLICKER_API int32_t clicker_engine_load_cue_pcm(
-    ClickerEngineHandle* handle, int32_t cue_index_0_to_4, const float* mono_pcm, int32_t frame_count);
+    ClickerEngineHandle handle, int32_t cue_index_0_to_4, const float* mono_pcm, int32_t frame_count);
 /* 재생 중에 요청하면 다음 출력 버퍼의 첫 프레임부터 음성 볼륨으로 한 번 재생한다. */
-CLICKER_API int32_t clicker_engine_trigger_cue(ClickerEngineHandle* handle, int32_t cue_index_0_to_4);
+CLICKER_API int32_t clicker_engine_trigger_cue(ClickerEngineHandle handle, int32_t cue_index_0_to_4);
 /* 읽은 이벤트 수 또는 음수 오류 코드를 반환한다. */
 CLICKER_API int32_t clicker_engine_poll_beat_events(
     ClickerEngineHandle handle, ClickerBeatEvent* out_events, int32_t max_events);

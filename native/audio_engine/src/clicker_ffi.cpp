@@ -99,15 +99,15 @@ int32_t clicker_engine_set_pad_config(ClickerEngineHandle h, int32_t key, int32_
     return h->engine.configure(s);
 }
 
-int32_t clicker_engine_load_pad_pcm(ClickerEngineHandle* handle, int32_t key,
+int32_t clicker_engine_load_pad_pcm(ClickerEngineHandle h, int32_t key,
                                     const float* mono, int32_t frames) {
-    if (!handle || !*handle) return CLICKER_INVALID_ARGUMENT;
-    return guarded([&] { return (*handle)->engine.loadPadPcm(key, mono, frames); });
+    if (!h) return CLICKER_INVALID_ARGUMENT;
+    return guarded([&] { return h->engine.loadPadPcm(key, mono, frames); });
 }
 
-int32_t clicker_engine_set_pad_sustain_beats(ClickerEngineHandle* handle, int32_t beats) {
-    if (!handle || !*handle) return CLICKER_INVALID_ARGUMENT;
-    return (*handle)->engine.setPadSustainBeats(beats);
+int32_t clicker_engine_set_pad_sustain_beats(ClickerEngineHandle h, int32_t beats) {
+    if (!h) return CLICKER_INVALID_ARGUMENT;
+    return h->engine.setPadSustainBeats(beats);
 }
 
 int32_t clicker_engine_toggle_pad(ClickerEngineHandle h, int32_t active) {
@@ -155,15 +155,15 @@ int32_t clicker_engine_load_voice_pcm(ClickerEngineHandle h, int32_t beat,
     return guarded([&] { return h->engine.loadShot(true, beat - 1, pcm, frames); });
 }
 
-int32_t clicker_engine_load_cue_pcm(ClickerEngineHandle* handle, int32_t slot,
+int32_t clicker_engine_load_cue_pcm(ClickerEngineHandle h, int32_t slot,
                                     const float* mono, int32_t frames) {
-    if (!handle || !*handle) return CLICKER_INVALID_ARGUMENT;
-    return guarded([&] { return (*handle)->engine.loadCuePcm(slot, mono, frames); });
+    if (!h) return CLICKER_INVALID_ARGUMENT;
+    return guarded([&] { return h->engine.loadCuePcm(slot, mono, frames); });
 }
 
-int32_t clicker_engine_trigger_cue(ClickerEngineHandle* handle, int32_t slot) {
-    if (!handle || !*handle) return CLICKER_INVALID_ARGUMENT;
-    return (*handle)->engine.triggerCue(slot);
+int32_t clicker_engine_trigger_cue(ClickerEngineHandle h, int32_t slot) {
+    if (!h) return CLICKER_INVALID_ARGUMENT;
+    return h->engine.triggerCue(slot);
 }
 
 int32_t clicker_engine_poll_beat_events(ClickerEngineHandle h, ClickerBeatEvent* events, int32_t capacity) {

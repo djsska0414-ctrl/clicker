@@ -243,7 +243,7 @@ abstract base class _Playback implements AudioEngineAdapter {
   void setPadSustainBeats(int sustainBeats) {
     _checkOpen();
     RangeError.checkValueInInterval(sustainBeats, -1, 32);
-    _native?.padCommand((api, handle) =>
+    _native?.command((api, handle) =>
         api.setPadSustainBeats(handle, sustainBeats));
     _padSustainBeats = sustainBeats;
     if (sustainBeats < 0 || sustainBeats >= _regularBeats) {
@@ -347,11 +347,8 @@ abstract base class _Playback implements AudioEngineAdapter {
     _checkOpen(stopped: true);
     RangeError.checkValueInInterval(keyIndex, 0, 11);
     RangeError.checkValueInInterval(monoPcm.length, 1, 0x7fffffff);
-    final native = _native;
-    if (native == null) return;
-    native.withPcm<void>(monoPcm, (_, _, data) {
-      native.padCommand((api, handle) =>
-          api.loadPadPcm(handle, keyIndex, data, monoPcm.length));
+    _native?.withPcm<void>(monoPcm, (api, handle, data) {
+      _checkStatus(api.loadPadPcm(handle, keyIndex, data, monoPcm.length));
     });
   }
 
@@ -715,19 +712,6 @@ final class _NativeEngine {
     final (click, sub, pad, voice, intro) = _volumes;
     _checkStatus(api.setVolumes(_handle, muted ? 0 : click, sub, pad, voice, intro));
     _clickMuted = muted;
-  }
-
-  // 패드 전용 두 함수는 엔진 핸들 자체가 아닌 핸들을 담은 포인터를 받는다.
-  void padCommand(
-    int Function(ClickerFfiBindings, Pointer<ClickerEngineHandle>) call,
-  ) {
-    _Memory.using<ClickerEngineHandle, void>(
-      sizeOf<ClickerEngineHandle>(),
-      (address) {
-        address.value = _handle;
-        _checkStatus(call(api, address));
-      },
-    );
   }
 
   void setMeter(int denominator, List<int> levels) {

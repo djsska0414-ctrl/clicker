@@ -30,15 +30,17 @@ List<PresetSection> _sections(List<int> bars) => [
 PlayerController _player(ClickerRepository repository) {
   repository.saveSetlist(const Setlist(id: 'list', name: '공연'));
   for (final (index, id) in const ['a', 'b'].indexed) {
-    repository.savePreset(Preset(
-      id: id,
-      setlistId: 'list',
-      title: index == 0 ? '첫 번째 곡' : '두 번째 곡',
-      sortOrder: index,
-      bpm: 120,
-      countInBars: 0,
-      voicePack: 'en_female',
-    ));
+    repository.savePreset(
+      Preset(
+        id: id,
+        setlistId: 'list',
+        title: index == 0 ? '첫 번째 곡' : '두 번째 곡',
+        sortOrder: index,
+        bpm: 120,
+        countInBars: 0,
+        voicePack: 'en_female',
+      ),
+    );
   }
   final engine = SimulatedAudioEngineAdapter();
   final player = PlayerController(
@@ -53,10 +55,12 @@ PlayerController _player(ClickerRepository repository) {
 }
 
 Future<void> _showPlayer(WidgetTester tester, PlayerController player) async {
-  await tester.pumpWidget(MaterialApp(
-    theme: StageTheme.dark,
-    home: LivePlayerScreen(controller: player),
-  ));
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: StageTheme.dark,
+      home: LivePlayerScreen(controller: player),
+    ),
+  );
 }
 
 void main() {
@@ -83,7 +87,7 @@ void main() {
     }
 
     save(InMemoryClickerRepository());
-    // 기존 폴더에서 이 테스트만 사용하는 파일로 저장소의 읽기와 쓰기를 분리한다.
+    // 폴더를 생성하지 않고 저장소가 읽고 쓸 파일만 테스트별로 구분한다.
     final dir = Directory.systemTemp;
     final name = 'clicker_sections_${pid}_${DateTime.now().microsecondsSinceEpoch}';
     final store = File.fromUri(dir.uri.resolve('$name.json'));
@@ -93,11 +97,14 @@ void main() {
         if (file.existsSync()) file.deleteSync();
       }
     });
-    IOOverrides.runZoned(() {
-      save(PersistentClickerRepository(dir));
-      expect(store.existsSync(), isTrue);
-      check(PersistentClickerRepository(dir));
-    }, createFile: (path) => path.endsWith('.tmp') ? pending : store);
+    IOOverrides.runZoned(
+      () {
+        save(PersistentClickerRepository(dir));
+        expect(store.existsSync(), isTrue);
+        check(PersistentClickerRepository(dir));
+      },
+      createFile: (path) => path.endsWith('.tmp') ? pending : store,
+    );
   });
 
   testWidgets('카운트인을 제외한 본곡 첫 박마다 섹션과 마디 위치가 갱신된다', (tester) async {
@@ -167,13 +174,46 @@ void main() {
     expect(find.byType(SectionEditorScreen), findsOneWidget);
     await tester.tap(find.text('+ 인트로'));
     await tester.pumpAndSettle();
+    for (final label in ['섹션 전환 시 보이스 안내', '다음 곡으로 자동 이어가기']) {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text('저장'));
     await tester.pumpAndSettle();
     expect(player.sections.single.label, '인트로');
+    expect(player.current!.sectionVoiceCue, isFalse);
+    expect(player.current!.autoAdvanceNextSong, isTrue);
     expect(find.text('4마디'), findsOneWidget);
     await tester.tap(find.text('섹션 편집'));
     await tester.pumpAndSettle();
     expect(find.byType(SectionEditorScreen), findsOneWidget);
+  });
+
+  testWidgets('좁은 화면에서도 헤더가 한 줄이고 잠금 중에는 섹션 선택이 바뀌지 않는다', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 800);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final player = _player(InMemoryClickerRepository())
+      ..saveSections('a', _sections([4, 8, 8, 4, 4]));
+    await _showPlayer(tester, player);
+    final center = tester.getCenter(find.byType(SegmentedButton<bool>)).dy;
+    for (final label in ['셋리스트 관리', '프리셋 편집', '잠금', '설정']) {
+      expect(tester.getCenter(find.byTooltip(label)).dy, closeTo(center, 1));
+    }
+    player.tapSectionCard(4);
+    await tester.pumpAndSettle();
+    expect(find.text('섹션').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('잠금'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('브릿지'));
+    expect(player.currentSectionIndex, 4);
+    await tester.tap(find.text('잠금 해제'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('브릿지'));
+    expect(player.currentSectionIndex, 3);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('카드를 누르면 다음 마디에 점프하고 현재 섹션은 한 번만 반복한다', (tester) async {
@@ -221,9 +261,11 @@ void main() {
     await tester.pump(_bar * 2);
     final preview = find.text('다음: 브릿지 · 1마디 남음');
     expect(tester.widget<Text>(preview).style!.color, StageTheme.signalRed);
-    expect(tester.widget<LinearProgressIndicator>(
+    final progress = tester.widget<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator),
-    ).value, 1);
+    );
+    expect(progress.value, 1);
+    expect(progress.color, StageTheme.signalRed);
     await tester.pump(_bar);
     expect(player.currentSectionIndex, 3);
     player.stop();

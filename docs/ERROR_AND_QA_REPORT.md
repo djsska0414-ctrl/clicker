@@ -1,7 +1,7 @@
 # Clicker 프로젝트 QA 검증 및 에러 리포트
 
 - **작성 일시**: 2026-12-18
-- **버전**: `v2.0.1` (기동 크래시·무한정지 핫픽스 + 영구 DB 예외 보호 + 버전 코드 상향 `2.0.1+2`)
+- **버전**: `v2.0.2` (FFI 이중 포인터 `SIGSEGV` 핫픽스 완료 + 실기기 무선 설치·실행 크래시 0건 검증)
 - **기준 기획서**: [개발요구문서 v1.3 (Google Docs)](https://docs.google.com/document/d/1K8z3d40AaZ2i9990e7SUkpb7kvw0j4ZUSYSMt0QIDV4/edit?tab=t.0) / [SPEC_DB_AND_AUDIO_ENGINE.md](./SPEC_DB_AND_AUDIO_ENGINE.md)
 - **검증 환경**: Windows 11 (x86_64), WinLibs GCC 16.2.0 + CMake + Ninja, Flutter/Dart SDK
 
@@ -46,11 +46,15 @@
 | **ERR-04** | Medium | Flutter UI 테스트 | `test/live_player_widget_test.dart` 작성 위임 중 OpenAI Codex 계정 사용량 한도 도달(`Exit Code 1`) | ✅ **해결됨** | 한도 리셋 후 `codex-dev` 위임으로 위젯 테스트 7개 작성 및 `flutter test` 17/17 전 항목 통과 확인 (`v0.1.1`) |
 | **ERR-05** | Info | Android 네이티브 QA | 로컬 PC Android SDK/NDK/JDK 미설치로 APK 빌드 미수행 | ✅ **해결됨** | OpenJDK 17 + Android CLI + SDK 36 + NDK 27.2 + CMake 3.22.1 구축 후 `flutter build apk --release` (57.6MB) 성공 (`v0.3.0`) |
 | **ERR-06** | Critical | Android 앱 기동 | `runApp()` 전 `await getAppDataDir` 데드락/예외 및 `PersistentClickerRepository._restore()`/`_commit()` 무보호로 일부 기기에서 앱 미실행 | ✅ **해결됨** | 동기 `runApp(_Bootstrapper)` 즉시 기동 + 1.2s 타임아웃 폴백 + `_restore()`/`.bak` 복구·`_commit()` `try-catch` 보호 + `version: 2.0.1+2` 상향 (`v2.0.1`, 41/41 테스트 통과) |
+| **ERR-07** | Critical | C++ FFI (`clicker_ffi.cpp`) | `clicker_engine_load_cue_pcm`, `trigger_cue`, `load_pad_pcm`, `set_pad_sustain_beats` 4개 함수가 `ClickerEngineHandle*`(이중 포인터)로 선언되어 Dart 단일 포인터 호출 시 `SIGSEGV` 크래시 (`adb logcat` 실기기 검증으로 원인 특정) | ✅ **해결됨** | C++ 헤더/구현 및 Dart FFI 바인딩 4개 함수 모두 단일 `ClickerEngineHandle`로 통일 (`v2.0.2+3`), 실기기 설치·실행(PID `3998`) 크래시 `0건` 검증 완료 |
 
 ---
 
 ## 4. 버전 관리 이력
 
+- **`v2.0.2` (네이티브 크래시 핫픽스 & 실기기 검증 완료)**:
+  - `ERR-07` 해결: `clicker_ffi.h/.cpp` 및 `clicker_ffi_bindings.dart` / `audio_engine_adapter.dart`의 4개 FFI 함수 이중 포인터 불일치(`SIGSEGV`) 수정, `version: 2.0.2+3`
+  - C++17 QA 7/7, `flutter analyze` 0 issues, `flutter test` 41/41 통과, 실기기(`192.168.0.141`) 설치 및 실행 크래시 `0건` 확인
 - **`v2.0.1` (긴급 핫픽스)**:
   - `ERR-06` 해결: `main()` 즉시 `runApp()` 부트스트랩 전환, `PersistentClickerRepository` 손상/구버전 JSON 안전 복구 및 쓰기 예외 보호, `pubspec.yaml` `2.0.1+2` 상향
   - `flutter analyze` 0 issues, `flutter test` 41/41 통과, `app-release.apk` (64.5MB) 재빌드 완료
