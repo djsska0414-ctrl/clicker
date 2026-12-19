@@ -40,18 +40,48 @@ const voicePacks = {'en_male': '영어 남성', 'en_female': '영어 여성'};
 String normalizeVoicePack(Object? id) =>
     id is String && voicePacks.containsKey(id) ? id : 'en_male';
 
-// 표시 순서가 엔진의 보이스 큐 번호(0~4)와 같다.
-const sectionTypeOrder = ['인트로', '벌스', '코러스', '브릿지', '섹션'];
+// 표시 순서가 엔진의 보이스 큐 번호(0~8)와 같다.
+const sectionTypeOrder = [
+  'Intro',
+  'Verse',
+  'Pre',
+  'Chorus',
+  'Bridge',
+  'Interlude',
+  'Outro',
+  'Solo',
+  'Section',
+];
 const sectionTypes = [
   (defaultBars: 4, cueFile: 'intro', color: 0xFF60A5FA),
   (defaultBars: 8, cueFile: 'verse', color: 0xFF34D399),
+  (defaultBars: 4, cueFile: 'pre', color: 0xFF2DD4BF),
   (defaultBars: 8, cueFile: 'chorus', color: 0xFFFF6363),
   (defaultBars: 4, cueFile: 'bridge', color: 0xFFC084FC),
+  (defaultBars: 4, cueFile: 'interlude', color: 0xFF38BDF8),
+  (defaultBars: 4, cueFile: 'outro', color: 0xFF94A3B8),
+  (defaultBars: 8, cueFile: 'solo', color: 0xFFFB923C),
   (defaultBars: 4, cueFile: 'section', color: 0xFFFBBF24),
 ];
 
+String normalizeSectionLabel(String label) {
+  final trimmed = label.trim();
+  return switch (trimmed.toLowerCase()) {
+    '인트로' || 'intro' => 'Intro',
+    '벌스' || 'verse' => 'Verse',
+    '프리' || 'pre' || 'pre-chorus' || 'prechorus' => 'Pre',
+    '코러스' || 'chorus' => 'Chorus',
+    '브릿지' || '브리지' || 'bridge' => 'Bridge',
+    '간주' || 'interlude' => 'Interlude',
+    '아웃트로' || 'outro' => 'Outro',
+    '솔로' || 'solo' => 'Solo',
+    '섹션' || 'section' => 'Section',
+    _ => trimmed,
+  };
+}
+
 int sectionCueIndexFor(String label) {
-  final index = sectionTypeOrder.indexOf(label.trim());
+  final index = sectionTypeOrder.indexOf(normalizeSectionLabel(label));
   return index < 0 ? sectionTypeOrder.length - 1 : index;
 }
 

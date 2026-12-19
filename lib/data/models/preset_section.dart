@@ -1,7 +1,7 @@
 import 'model_values.dart';
 
 final class PresetSection {
-  const PresetSection({
+  PresetSection({
     required this.id,
     required this.presetId,
     String? name,
@@ -14,7 +14,7 @@ final class PresetSection {
     this.numerator = 4,
     this.denominator = 4,
     this.subdivision = 'quarter',
-  }) : name = label ?? name ?? '섹션',
+  }) : name = normalizeSectionLabel(label ?? name ?? 'Section'),
        sortOrder = sectionOrder ?? sortOrder,
        _bars = barCount ?? bars;
 

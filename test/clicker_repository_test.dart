@@ -8,7 +8,7 @@ void main() {
   const list = Setlist(id:'a',name:'금요일');
   const intro = IntroAsset(id:'i',filePath:'여름.wav',detectedBpm: 113.5);
   final song = Preset(id:'b',setlistId:'a',title:'여름',introAssetId:'i');
-  const section = PresetSection(id:'s',presetId:'b',name:'후렴',bars:8);
+  final section = PresetSection(id:'s',presetId:'b',name:'후렴',bars:8);
   const settings = AppSettings();
 
   setUp(() {
@@ -72,6 +72,7 @@ void main() {
     db.saveSection(section.copyWith(id:'t',name:'간주',sortOrder:1,bpm:95,numerator:3));
     final copy = db.duplicatePreset('b');
     expect(copy.id,isNot('b'));
+    expect(db.sectionsFor(copy.id).map((s) => s.name), ['후렴', 'Interlude']);
     expect(db.sectionsFor(copy.id).last.numerator,3);
     expect(db.sectionsFor(copy.id).last.bpm,95);
     db.deletePreset('b');

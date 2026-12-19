@@ -1,7 +1,7 @@
 # Clicker 프로젝트 QA 검증 및 에러 리포트
 
-- **작성 일시**: 2026-12-18
-- **버전**: `v2.0.2` (FFI 이중 포인터 `SIGSEGV` 핫픽스 완료 + 실기기 무선 설치·실행 크래시 0건 검증)
+- **작성 일시**: 2026-12-19
+- **버전**: `v2.1.0` (9종 영어 섹션 보이스 + `3-2-1` 카운트다운 + 공연모드 1페이지 고정 + 영어 카드 그리드 편집기 + 인트로 삽입 삭제)
 - **기준 기획서**: [개발요구문서 v1.3 (Google Docs)](https://docs.google.com/document/d/1K8z3d40AaZ2i9990e7SUkpb7kvw0j4ZUSYSMt0QIDV4/edit?tab=t.0) / [SPEC_DB_AND_AUDIO_ENGINE.md](./SPEC_DB_AND_AUDIO_ENGINE.md)
 - **검증 환경**: Windows 11 (x86_64), WinLibs GCC 16.2.0 + CMake + Ninja, Flutter/Dart SDK
 
@@ -14,9 +14,8 @@
 | **C++17 엔진 빌드** | `cmake --build native/audio_engine/build` | ✅ **통과** | `clicker_audio_engine.dll`, `libclicker_audio_engine_static.a`, `clicker_engine_tests.exe` 경고/에러 0건 |
 | **C++17 오디오 QA 스위트** | `clicker_engine_tests.exe` (7개 항목) | ✅ **7/7 통과** | Zero-Drift 0.000ms, 지터 σ 0.0093ms, 클리핑 0건, 128 BPM 추정 오차 0.000 BPM |
 | **Flutter 정적 분석** | `flutter analyze` | ✅ **0 issues** | 컴파일 에러 0건, 경고 0건, info 0건 (`No issues found!`) |
-| **Flutter 단위 테스트** | `flutter test` (DB + 영구저장 + 탭 템포 + 섹션 타임라인) | ✅ **17/17 통과** | 모델/CRUD(5건) + 영구 DB(3건) + IQR 탭 템포(4건) + 섹션 타임라인 진행·점프·반복·보이스 큐·자동 전환(5건) |
-| **Flutter 위젯 테스트** | `test/live_player_widget_test.dart` | ✅ **14/14 통과** | 콤팩트 헤더, 기본/공연 모드, 공연 모드 저장, 4단 LED, BPM 다이얼, 카운트인, 박자 설정 등 |
-| **Android APK 실기기 빌드** | `flutter build apk --release` | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (64.5MB, 70개 오프라인 WAV 에셋 + C++17 큐 믹싱 + Oboe + Foreground Service 포함) |
+| **Flutter 단위·위젯 테스트** | `flutter test` (전체 6개 스위트) | ✅ **48/48 통과** | DB(5) + 영구저장(5) + 탭 템포(4) + 섹션 엔진/3-2-1(9) + 라이브 플레이어(15) + 섹션 타임라인·카드 편집·1페이지·인트로 삭제(10) |
+| **Android APK 실기기 빌드** | `flutter build apk --release` | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (64.6MB, 78개 오프라인 WAV 에셋 + C++17 16슬롯 큐·보이스 트리거 + Oboe + Foreground Service) |
 
 ---
 
@@ -52,6 +51,13 @@
 
 ## 4. 버전 관리 이력
 
+- **`v2.1.0` (섹션 9종·3-2-1 카운트다운·1페이지 공연모드·카드 편집기·인트로 삭제)**:
+  - 섹션 보이스 9종 확장 (`Intro`, `Verse`, `Pre`, `Chorus`, `Bridge`, `Interlude`, `Outro`, `Solo`, `Section`): 신규 4종(`pre`, `interlude`, `outro`, `solo`) 영어 남·여 48kHz WAV 8개 추가, 기존 한글 섹션 자동 호환
+  - 섹션 전환 직전 마디 1박 섹션 보이스 이후 `3 · 2 · 1` 보이스 카운트다운 자동 재생 (`clicker_engine_trigger_voice` FFI + SPSC 큐 추가, 4/4·3/4·6/8·2/4 박자별 검증)
+  - 공연모드 세로 스크롤 제거 및 `Expanded` + `FittedBox` BPM 다이얼 기반 1페이지 고정 레이아웃(360×640 / 360×800 오버플로우 0건 검증)
+  - 섹션 편집 화면(`SectionEditorScreen`) 전체 영어화 및 2~3열 카드 그리드(`◀/▶` 이동 + 롱프레스 드래그 재정렬 + 마디 스텝퍼) 개편
+  - 프리셋 편집/셋리스트/메인 화면/재생 컨트롤러에서 인트로 음원 삽입 기능 삭제
+  - C++17 QA 7/7, `flutter analyze` 0 issues, `flutter test` 48/48 통과, `app-release.apk` (64.6MB) 빌드 완료
 - **`v2.0.2` (네이티브 크래시 핫픽스 & 실기기 검증 완료)**:
   - `ERR-07` 해결: `clicker_ffi.h/.cpp` 및 `clicker_ffi_bindings.dart` / `audio_engine_adapter.dart`의 4개 FFI 함수 이중 포인터 불일치(`SIGSEGV`) 수정, `version: 2.0.2+3`
   - C++17 QA 7/7, `flutter analyze` 0 issues, `flutter test` 41/41 통과, 실기기(`192.168.0.141`) 설치 및 실행 크래시 `0건` 확인

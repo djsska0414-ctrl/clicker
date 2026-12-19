@@ -1,10 +1,8 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../audio/audio_engine_adapter.dart';
-import '../../audio/wav_audio.dart';
 import '../../data/models/clicker_models.dart';
 import '../../data/repositories/clicker_repository.dart';
 import '../../domain/tap_tempo_calculator.dart';
@@ -24,133 +22,34 @@ class PresetEditorScreen extends StatefulWidget {
 class _PresetEditorScreenState extends State<PresetEditorScreen> {
   late Preset draft = widget.preset;
   bool get isNew => widget.repository.getPreset(draft.id) == null;
-  late IntroAsset? asset = draft.hasIntro ? widget.repository.getIntroAsset(draft.introAssetId!) : null;
-  late final title = TextEditingController(text:draft.title);
-  late final bpm = TextEditingController(text:draft.bpm.toStringAsFixed(1));
-  late final path = TextEditingController(text:asset?.filePath ?? '');
+  late final title = TextEditingController(text: draft.title);
+  late final bpm = TextEditingController(text: draft.bpm.toStringAsFixed(1));
   final form = GlobalKey<FormState>();
-  WavAudio? audio;
-  Timer? preview;
-  Timer? _analysisDelay;
-  bool busy=false;
-  String? message;
 
   @override
-  void dispose(){
-    _analysisDelay?.cancel();
-    stopPreview();
+  void dispose() {
     title.dispose();
     bpm.dispose();
-    path.dispose();
     super.dispose();
   }
 
-  void update(Preset next) => setState(()=>draft=next);
-  void stopPreview() {
-    if (preview == null) return;
-    preview?.cancel();
-    preview=null;
-    widget.engine..stop()..clearIntro();
-  }
+  void update(Preset next) => setState(() => draft = next);
 
-  void _changePath(String value) {
-    _analysisDelay?.cancel();
-    stopPreview();
-    setState(() {audio=null;asset=null;message=null;});
-    if (value.trim().toLowerCase().endsWith('.wav')) {
-      _analysisDelay = Timer(const Duration(milliseconds: 550), () async {
-        if (mounted && !busy) await analyze();
-      });
-    }
-  }
-  double? get typedBpm => double.tryParse(bpm.text.replaceAll(',','.'));
-  bool get valid => typedBpm!=null && typedBpm!>=20 && typedBpm!<=300;
-  void suggest(double ratio) {
-    bpm.text=TapTempoCalculator.normalizeBpm(asset!.detectedBpm!*ratio).toStringAsFixed(1);
-  }
+  double? get typedBpm => double.tryParse(bpm.text.replaceAll(',', '.'));
+  bool get valid => typedBpm != null && typedBpm! >= 20 && typedBpm! <= 300;
 
-  Future<bool> analyze() async {
-    _analysisDelay?.cancel();
-    final file = path.text.trim();
-    if(file.isEmpty || busy) return false;
-    stopPreview();
-    setState(() {busy=true; message=null;});
-    try {
-      final wav=await WavAudio.read(file);
-      if(!mounted || path.text.trim()!=file) return false;
-      final analysis=widget.engine.analyzeIntroPcm(wav.mono,wav.sampleRate);
-      final now=DateTime.now();
-      audio=wav;
-      asset=IntroAsset(id:'intro-${now.microsecondsSinceEpoch}',filePath:file,
-        durationMs:wav.durationMs,sampleRate:wav.sampleRate,channels:wav.channels,
-        detectedBpm:analysis?.bpm,firstDownbeatMs:analysis?.firstDownbeatMs ?? 0,
-        clickEntryMs:analysis?.clickEntryMs ?? wav.durationMs.toDouble(),
-        fadeStartMs:analysis?.fadeStartMs ?? math.max(0.0,wav.durationMs-500.0),
-        createdAt:now.millisecondsSinceEpoch);
-      if(analysis==null) message='박자를 추정하기 어려워 입력한 빠르기를 사용합니다.';
-      return true;
-    } on FormatException catch(e) {
-      message=e.message;
-    } on Exception {
-      message='파일을 읽지 못했습니다. 경로와 접근 권한을 확인해 주세요.';
-    } on StateError {
-      message='오디오 분석에 실패했습니다.';
-    } finally {
-      if(mounted) setState(()=>busy=false);
-    }
-    return false;
-  }
-
-  Future<void> listen() async {
-    if(preview!=null) {
-      setState(stopPreview);
-      return;
-    }
-    if(!valid) {
-      form.currentState!.validate();
-      return;
-    }
-    if(asset==null && !await analyze()) return;
-    if(!mounted) return;
-    final track=asset!;
-    setState(() => busy = true);
-    try {
-      audio ??= await WavAudio.read(track.filePath);
-      if (!mounted) return;
-      final engine=widget.engine;
-      final playback = draft.copyWith(bpm:typedBpm, introAssetId:track.id);
-      engine.stop();
-      engine.applyPreset(playback);
-      await engine.loadIntro(track,playback,audio:audio);
-      if (!mounted) return;
-      engine.previewIntroTransition();
-      setState((){
-        if(engine.isSimulated) message='시뮬레이션에서는 소리가 나지 않습니다.';
-        preview=Timer(const Duration(seconds:5),(){
-          if(mounted) setState(stopPreview);
-        });
-      });
-    } on Exception {
-      message='파일을 읽지 못했습니다. 경로와 음원 형식을 확인해 주세요.';
-    } on StateError {
-      message='미리듣기를 시작할 수 없습니다.';
-    } finally {
-      if (mounted) setState(() => busy=false);
-    }
-  }
-
-  Future<void> save() async {
+  void save() {
     if (!form.currentState!.validate()) return;
-    if (path.text.trim().isNotEmpty && asset==null && !await analyze()) return;
-    if(!mounted || !form.currentState!.validate()) return;
-    stopPreview();
-    final now=DateTime.now().millisecondsSinceEpoch;
-    final updated=draft.copyWith(title:title.text.trim(),bpm:TapTempoCalculator.normalizeBpm(typedBpm!),
-      createdAt:isNew?now:draft.createdAt,updatedAt:now,
-      clearIntroAssetId:asset==null,introAssetId:asset?.id);
-    if(asset!=null) widget.repository.saveIntroAsset(asset!);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final updated = draft.copyWith(
+      title: title.text.trim(),
+      bpm: TapTempoCalculator.normalizeBpm(typedBpm!),
+      createdAt: isNew ? now : draft.createdAt,
+      updatedAt: now,
+      clearIntroAssetId: true,
+    );
     widget.repository.savePreset(updated);
-    Navigator.pop(context,updated);
+    Navigator.pop(context, updated);
   }
 
   static const _label = TextStyle(
@@ -242,37 +141,6 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
     );
   }
 
-  Widget _slider(
-    String label,
-    int value,
-    int min,
-    int max,
-    ValueChanged<int> onChanged,
-  ) {
-    final display = '${value > 0 && min < 0 ? '+' : ''}$value ms';
-    return Column(
-      children: [
-        Row(
-          children: [
-            Expanded(child: Text(label, style: _label)),
-            Text(display, style: _button.copyWith(color: StageTheme.text)),
-          ],
-        ),
-        Slider(
-          value: value.toDouble(),
-          min: min.toDouble(),
-          max: max.toDouble(),
-          divisions: (max - min) ~/ 10,
-          activeColor: StageTheme.accentWhite,
-          inactiveColor: StageTheme.border,
-          label: display,
-          semanticFormatterCallback: (v) => '${v.round()}밀리초',
-          onChanged: (v) => onChanged(v.round()),
-        ),
-      ],
-    );
-  }
-
   Widget _songInfo() {
     return _section('곡 정보', Icons.music_note_outlined, [
       TextFormField(
@@ -323,7 +191,6 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
 
   Future<void> _editSections() async {
     if (!form.currentState!.validate()) return;
-    stopPreview();
     final preset = draft.copyWith(
       title: title.text.trim(),
       bpm: TapTempoCalculator.normalizeBpm(typedBpm!),
@@ -361,105 +228,9 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
         ),
         subtitle: Text('현재 ${sections.length}개 섹션 · 총 ${bars}마디', style: _label),
         trailing: const Icon(Icons.chevron_right, color: StageTheme.mutedText),
-        onTap: busy ? null : _editSections,
+        onTap: _editSections,
       ),
     );
-  }
-
-  Widget _suggestion(double? detected) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          detected == null
-              ? '자동 BPM 제안'
-              : '추천 빠르기  ${detected.toStringAsFixed(1)} BPM',
-          style: detected == null
-              ? _label
-              : _value.copyWith(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            for (final pair in [('적용', 1.0), ('0.5x', .5), ('2x', 2.0)]) ...[
-              if (pair.$2 != 1) const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    foregroundColor: pair.$2 == 1 && detected != null
-                        ? StageTheme.signalRed
-                        : StageTheme.text,
-                  ),
-                  onPressed: detected == null ? null : () => suggest(pair.$2),
-                  child: Text(pair.$1),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _intro(bool attached) {
-    final playing = preview != null;
-    return _section('인트로 음원', Icons.multitrack_audio, [
-      TextField(
-        controller: path,
-        style: _value,
-        enabled: !busy,
-        onChanged: _changePath,
-        autocorrect: false,
-        enableSuggestions: false,
-        decoration: InputDecoration(
-          labelText: 'WAV 파일 경로',
-          prefixIcon: const Icon(Icons.audio_file_outlined, size: 20),
-          suffixIcon: attached
-              ? IconButton(
-                  tooltip: '인트로 제거',
-                  onPressed: busy
-                      ? null
-                      : () {
-                          path.clear();
-                          _changePath('');
-                        },
-                  icon: const Icon(Icons.close, size: 18),
-                )
-              : null,
-        ),
-      ),
-      OutlinedButton.icon(
-        onPressed: !attached || busy ? null : analyze,
-        icon: const Icon(Icons.auto_graph, size: 20),
-        label: Text(busy ? '분석 중…' : '자동 BPM 분석'),
-      ),
-      if (message != null)
-        Semantics(liveRegion: true, child: Text(message!, style: _label)),
-      _suggestion(asset?.detectedBpm),
-      const Divider(height: 1, thickness: 1, color: StageTheme.border),
-      Column(
-        children: [
-          _slider('페이드 길이', draft.introFadeMs, 0, 10000,
-              (v) => update(draft.copyWith(introFadeMs: v))),
-          _slider('진입 오프셋', draft.introOffsetMs, -500, 500,
-              (v) => update(draft.copyWith(introOffsetMs: v))),
-        ],
-      ),
-      FilledButton.icon(
-        style: FilledButton.styleFrom(
-          backgroundColor: playing ? StageTheme.signalRed : StageTheme.accentWhite,
-          foregroundColor: StageTheme.background,
-          disabledBackgroundColor: StageTheme.surfaceElevated,
-          disabledForegroundColor: StageTheme.disabled,
-          minimumSize: const Size(0, 48),
-          textStyle: _button,
-        ),
-        onPressed: !attached || busy ? null : listen,
-        icon: Icon(playing ? Icons.stop : Icons.headphones, size: 20),
-        label: Text(playing ? '미리듣기 정지' : '전환 5초 미리듣기'),
-      ),
-    ]);
   }
 
   Widget _keyPicker() {
@@ -596,25 +367,8 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
     );
   }
 
-  Widget _opening(bool attached) {
-    return _section('대체 오프닝', Icons.piano_outlined, [
-      if (attached)
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: const BoxDecoration(
-            color: StageTheme.surfaceElevated,
-            borderRadius: _corners,
-            border: Border.fromBorderSide(_edge),
-          ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('인트로 우선', style: _button),
-              SizedBox(height: 4),
-              Text('인트로가 우선 재생됩니다. 패드와 카운트인은 음원이 없을 때 사용합니다.', style: _label),
-            ],
-          ),
-        ),
+  Widget _opening() {
+    return _section('패드 및 카운트인', Icons.piano_outlined, [
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
         activeTrackColor: StageTheme.signalRed,
@@ -645,7 +399,6 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final attached = path.text.trim().isNotEmpty;
     final theme = StageTheme.dark;
     return Theme(
       data: theme.copyWith(
@@ -691,7 +444,7 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
                   textStyle: _button,
                   shape: const StadiumBorder(),
                 ),
-                onPressed: busy ? null : save,
+                onPressed: save,
                 icon: const Icon(Icons.check_rounded, size: 18),
                 label: const Text('저장'),
               ),
@@ -715,9 +468,7 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
                       const SizedBox(height: 16),
                       _timeline(),
                       const SizedBox(height: 16),
-                      _intro(attached),
-                      const SizedBox(height: 16),
-                      _opening(attached),
+                      _opening(),
                     ],
                   ),
                 ),

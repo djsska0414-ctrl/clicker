@@ -65,9 +65,10 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
   }
 
   void _reorder(int from, int to) {
+    if (from == to) return;
     setState(() {
       final moved = _sections.removeAt(from);
-      _sections.insert(to > from ? to - 1 : to, moved);
+      _sections.insert(to, moved);
     });
   }
 
@@ -90,9 +91,13 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
       // 새 곡은 섹션의 소속을 검사하기 전에 먼저 등록한다.
       if (saved == null) repository.savePreset(preset);
       repository.replaceSections(preset, sections);
-    } on FormatException catch (error) {
+    } on FormatException {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
+        const SnackBar(
+          content: Text(
+            'Could not save the timeline. Check the song and section settings.',
+          ),
+        ),
       );
       return;
     }
@@ -109,125 +114,200 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
     ),
   );
 
-  Widget _header() {
+  Widget _summary() {
     final preset = widget.preset;
     final bars = _sections.fold<int>(0, (sum, section) => sum + section.bars);
     final seconds = (bars * preset.numerator * 60 / preset.bpm).round();
     final remainder = (seconds % 60).toString().padLeft(2, '0');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+        child: Text(
+          '$bars Bars · Est. ${seconds ~/ 60}:$remainder · '
+          '${preset.bpm.toStringAsFixed(1)} BPM',
+          style: _text,
+          textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+
+  Widget _palette() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-            child: Text(
-              '총 ${bars}마디 · 예상 길이 ${seconds ~/ 60}분 ${remainder}초 · '
-              '${preset.bpm.toStringAsFixed(1)} BPM',
-              style: _text,
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final name in sectionTypeOrder)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ActionChip(
-                    avatar: Center(child: _dot(name)),
-                    label: Text('+ $name'),
-                    labelStyle: _text.copyWith(fontSize: 14),
-                    onPressed: () => _add(name),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (_sections.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 32),
-            child: Text(
-              '위에서 섹션을 선택해 추가하세요.',
-              textAlign: TextAlign.center,
-              style: _muted,
-            ),
+        for (final name in sectionTypeOrder)
+          ActionChip(
+            avatar: Center(child: _dot(name)),
+            label: Text('+ $name'),
+            labelStyle: _text.copyWith(fontSize: 14),
+            labelPadding: const EdgeInsets.only(left: 4, right: 2),
+            padding: const EdgeInsets.all(8),
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onPressed: () => _add(name),
           ),
       ],
     );
   }
 
-  Widget _sectionRow(BuildContext context, int index) {
-    final section = _sections[index];
+  Widget _cardHeader(int index, PresetSection section) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+          decoration: BoxDecoration(
+            color: StageTheme.surfaceElevated,
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Text(
+            (index + 1).toString().padLeft(2, '0'),
+            style: _muted.copyWith(fontSize: 11, fontWeight: FontWeight.w600),
+          ),
+        ),
+        const SizedBox(width: 6),
+        _dot(section.name),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Text(
+            section.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _text.copyWith(fontSize: 14, fontWeight: FontWeight.w700),
+          ),
+        ),
+        SizedBox(
+          width: 30,
+          child: IconButton(
+            tooltip: 'Remove section',
+            icon: const Icon(Icons.close_rounded, size: 18),
+            color: StageTheme.mutedText,
+            onPressed: () => setState(() => _sections.removeAt(index)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _barStepper(int index, PresetSection section) {
     final bars = section.bars;
     void changeBars(int value) {
       setState(() => _sections[index] = section.copyWith(bars: value));
     }
 
-    return Card(
-      key: ValueKey(section.id),
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-        child: Row(
-          children: [
-            ReorderableDragStartListener(
-              index: index,
-              child: const SizedBox(
-                width: 36,
-                height: 48,
-                child: Icon(
-                  Icons.drag_handle_rounded,
-                  color: StageTheme.mutedText,
-                  semanticLabel: '드래그하여 순서 변경',
-                ),
+    return Material(
+      color: StageTheme.surfaceElevated,
+      borderRadius: BorderRadius.circular(12),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Decrease bars',
+            icon: const Icon(Icons.remove_rounded, size: 18),
+            onPressed: bars > 1 ? () => changeBars(bars - 1) : null,
+          ),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '$bars Bars',
+                semanticsLabel: '$bars bars',
+                style: _text,
               ),
             ),
-            Text((index + 1).toString().padLeft(2, '0'), style: _muted),
-            const SizedBox(width: 10),
-            _dot(section.name),
-            const SizedBox(width: 8),
-            Expanded(child: Text(section.name, style: _text)),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: StageTheme.surfaceElevated,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: '한 마디 줄이기',
-                    icon: const Icon(Icons.remove, size: 18),
-                    onPressed: bars > 1 ? () => changeBars(bars - 1) : null,
-                  ),
-                  SizedBox(
-                    width: 28,
-                    child: Text(
-                      '$bars',
-                      semanticsLabel: '${bars}마디',
-                      textAlign: TextAlign.center,
-                      style: _text,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: '한 마디 늘리기',
-                    icon: const Icon(Icons.add, size: 18),
-                    onPressed: bars < 64 ? () => changeBars(bars + 1) : null,
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              tooltip: '섹션 삭제',
-              color: StageTheme.mutedText,
-              icon: const Icon(Icons.delete_outline_rounded, size: 20),
-              onPressed: () => setState(() => _sections.removeAt(index)),
-            ),
-          ],
+          ),
+          IconButton(
+            tooltip: 'Increase bars',
+            icon: const Icon(Icons.add_rounded, size: 18),
+            onPressed: bars < 64 ? () => changeBars(bars + 1) : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _orderControls(int index) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        IconButton(
+          tooltip: 'Move earlier',
+          icon: const Icon(Icons.chevron_left_rounded),
+          onPressed: index == 0 ? null : () => _reorder(index, index - 1),
         ),
+        const Icon(
+          Icons.drag_indicator_rounded,
+          size: 20,
+          color: StageTheme.disabled,
+          semanticLabel: 'Long press and drag to reorder',
+        ),
+        IconButton(
+          tooltip: 'Move later',
+          icon: const Icon(Icons.chevron_right_rounded),
+          onPressed: index == _sections.length - 1
+              ? null
+              : () => _reorder(index, index + 1),
+        ),
+      ],
+    );
+  }
+
+  Widget _sectionCard(int index, {required bool highlighted}) {
+    final section = _sections[index];
+    return Card(
+      color: StageTheme.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: highlighted ? StageTheme.signalRed : StageTheme.border,
+        ),
+      ),
+      child: IconButtonTheme(
+        data: IconButtonThemeData(
+          style: IconButton.styleFrom(
+            minimumSize: const Size(36, 40),
+            padding: EdgeInsets.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            disabledForegroundColor: StageTheme.disabled,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _cardHeader(index, section),
+              _barStepper(index, section),
+              _orderControls(index),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _draggableCard(int index, double width) {
+    return SizedBox(
+      key: ValueKey(_sections[index].id),
+      width: width,
+      child: DragTarget<int>(
+        onWillAcceptWithDetails: (details) => details.data != index,
+        onAcceptWithDetails: (details) => _reorder(details.data, index),
+        builder: (context, candidates, rejected) {
+          final card = _sectionCard(index, highlighted: candidates.isNotEmpty);
+          return LongPressDraggable<int>(
+            data: index,
+            maxSimultaneousDrags: 1,
+            feedback: SizedBox(
+              width: width,
+              child: Transform.scale(
+                scale: 0.94,
+                child: Theme(data: StageTheme.dark, child: card),
+              ),
+            ),
+            childWhenDragging: Opacity(opacity: 0.35, child: card),
+            child: card,
+          );
+        },
       ),
     );
   }
@@ -252,6 +332,61 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
     );
   }
 
+  Widget _timeline(BuildContext context, BoxConstraints constraints) {
+    const padding = EdgeInsets.fromLTRB(16, 12, 16, 32);
+    const gap = 10.0;
+    final columns = constraints.maxWidth >= 540 ? 3 : 2;
+    final available = constraints.maxWidth - padding.horizontal;
+    final cardWidth = (available - gap * (columns - 1)) / columns;
+
+    return Padding(
+      padding: padding,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _summary(),
+          const SizedBox(height: 20),
+          const Text('Add Section', style: _text),
+          const SizedBox(height: 10),
+          _palette(),
+          const SizedBox(height: 20),
+          if (_sections.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Text(
+                'Tap a section above to build your timeline.',
+                textAlign: TextAlign.center,
+                style: _muted,
+              ),
+            )
+          else
+            Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (var index = 0; index < _sections.length; index++)
+                  _draggableCard(index, cardWidth),
+              ],
+            ),
+          const SizedBox(height: 20),
+          _option(
+            'Section Voice Cue',
+            'Announce next section + 3-2-1 on last bar',
+            _voiceCue,
+            (value) => setState(() => _voiceCue = value),
+          ),
+          const SizedBox(height: 12),
+          _option(
+            'Auto-Advance Next Song',
+            'Continue to the next song in setlist at the end',
+            _autoAdvance,
+            (value) => setState(() => _autoAdvance = value),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Theme(
@@ -262,7 +397,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
           titleSpacing: 0,
           scrolledUnderElevation: 0,
           title: Text(
-            '섹션 타임라인 편집',
+            'Section Timeline',
             style: _text.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
           ),
           actions: [
@@ -279,41 +414,18 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
                 ),
                 onPressed: _save,
                 icon: const Icon(Icons.check_rounded, size: 18),
-                label: const Text('저장'),
+                label: const Text('Save'),
               ),
             ),
           ],
         ),
         body: SafeArea(
-          child: Center(
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 672),
-              child: ReorderableListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                header: _header(),
-                buildDefaultDragHandles: false,
-                itemCount: _sections.length,
-                itemBuilder: _sectionRow,
-                onReorder: _reorder,
-                footer: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 8),
-                    _option(
-                      '섹션 전환 시 보이스 안내',
-                      '전환 직전 마디에 영어 보이스 큐 재생',
-                      _voiceCue,
-                      (value) => setState(() => _voiceCue = value),
-                    ),
-                    const SizedBox(height: 12),
-                    _option(
-                      '다음 곡으로 자동 이어가기',
-                      '마지막 섹션 종료 시 셋리스트 다음 곡으로 자동 전환',
-                      _autoAdvance,
-                      (value) => setState(() => _autoAdvance = value),
-                    ),
-                  ],
-                ),
+              child: SingleChildScrollView(
+                child: LayoutBuilder(builder: _timeline),
               ),
             ),
           ),

@@ -1,3 +1,4 @@
+import 'dart:math' show max;
 
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
@@ -217,6 +218,7 @@ class LivePlayerScreen extends StatelessWidget {
     builder: (context, _) {
       final song = controller.current;
       return Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: StageTheme.background,
         body: ColoredBox(
           color: controller.flashing
@@ -227,44 +229,32 @@ class LivePlayerScreen extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 840),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
                   child: Column(
+                    spacing: 4,
                     children: [
                       _header(context, song),
-                      const SizedBox(height: 8),
-                      Expanded(
-                        child: LayoutBuilder(builder: (context, size) {
-                          return SingleChildScrollView(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(minHeight: size.maxHeight),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                children: [
-                                  if (song == null)
-                                    const Text('셋리스트에서 곡을 추가해 주세요.')
-                                  else ...[
-                                    _opening(context, song),
-                                    if (controller.performanceMode)
-                                      _sectionTimeline(context, song),
-                                    _beats(song),
-                                    _tempo(song, size.maxHeight),
-                                    _adjustments(song),
-                                    _rhythm(context, song),
-                                  ],
-                                  if (controller.warning case final String message)
-                                    Text(
-                                      message,
-                                      textAlign: TextAlign.center,
-                                      style: _label.copyWith(color: StageTheme.warning),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
+                      if (song == null)
+                        const Expanded(
+                          child: Center(child: Text('셋리스트에서 곡을 추가해 주세요.')),
+                        )
+                      else ...[
+                        _opening(context, song),
+                        if (controller.performanceMode)
+                          _sectionTimeline(context, song),
+                        Expanded(child: _beatsAndTempo(song)),
+                        _adjustments(song),
+                        _rhythm(context, song),
+                      ],
+                      if (controller.warning case final String message)
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            message,
+                            style: _label.copyWith(color: StageTheme.warning),
+                          ),
+                        ),
                       if (controller.performanceMode) _navigation(),
-                      const SizedBox(height: 8),
                       _transport(song),
                     ],
                   ),
@@ -294,6 +284,7 @@ class LivePlayerScreen extends StatelessWidget {
           children: [
             SizedBox(
               width: compact ? 108 : 136,
+              height: 48,
               child: SegmentedButton<bool>(
                 segments: const [
                   ButtonSegment(
@@ -380,6 +371,8 @@ class LivePlayerScreen extends StatelessWidget {
               Expanded(
                 child: Text(
                   '자유 메트로놈',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: _label.copyWith(fontSize: 17),
                 ),
               ),
@@ -388,7 +381,9 @@ class LivePlayerScreen extends StatelessWidget {
                 icon: const Icon(Icons.playlist_add_rounded, size: 20),
                 label: const Text('공연 모드에 저장'),
                 style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  minimumSize: const Size(0, 38),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   backgroundColor: _glass,
                 ),
               ),
@@ -439,43 +434,41 @@ class LivePlayerScreen extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
     ),
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      child: Text(text, style: _label.copyWith(color: color)),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      child: Text(text, style: _label.copyWith(fontSize: 13, color: color)),
     ),
+  );
+
+  Widget _controlRow(List<Widget> children) => FittedBox(
+    fit: BoxFit.scaleDown,
+    child: Row(mainAxisSize: MainAxisSize.min, spacing: 8, children: children),
   );
 
   Widget _opening(BuildContext context, Preset song) {
     final locked = controller.locked;
     final countIn = song.countInBars > 0;
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 4,
-      children: [
-        OutlinedButton(
-          onPressed: locked ? null : () => _showPadSettings(context),
-          style: _toggleStyle(false),
-          child: Text('키 ${song.key}'),
+    return _controlRow([
+      OutlinedButton(
+        onPressed: locked ? null : () => _showPadSettings(context),
+        style: _toggleStyle(false),
+        child: Text('키 ${song.key}'),
+      ),
+      OutlinedButton(
+        onPressed: locked ? null : controller.togglePad,
+        style: _toggleStyle(controller.padOn),
+        child: Text(controller.padOn ? '패드 켜짐' : '패드 꺼짐'),
+      ),
+      Semantics(
+        toggled: countIn,
+        child: OutlinedButton(
+          onPressed: locked ? null : controller.toggleCountIn,
+          style: _toggleStyle(countIn),
+          child: const Text('카운트인'),
         ),
-        OutlinedButton(
-          onPressed: locked || song.hasIntro ? null : controller.togglePad,
-          style: _toggleStyle(controller.padOn),
-          child: Text(controller.padOn ? '패드 켜짐' : '패드 꺼짐'),
-        ),
-        Semantics(
-          toggled: countIn,
-          child: OutlinedButton(
-            onPressed: locked ? null : controller.toggleCountIn,
-            style: _toggleStyle(countIn),
-            child: const Text('카운트인'),
-          ),
-        ),
-        if (song.hasIntro) _badge('인트로 모드', StageTheme.mutedText),
-        if (controller.engine.isCountingIn)
-          _badge('카운트인 중', StageTheme.signalRed),
-      ],
-    );
+      ),
+      if (controller.engine.isCountingIn)
+        _badge('카운트인 중', StageTheme.signalRed),
+    ]);
   }
 
   ButtonStyle _toggleStyle(bool active) => OutlinedButton.styleFrom(
@@ -485,7 +478,9 @@ class LivePlayerScreen extends StatelessWidget {
         : StageTheme.surfaceElevated,
     side: active ? const BorderSide(color: StageTheme.signalRed) : _hairline,
     textStyle: _label,
-    padding: const EdgeInsets.symmetric(horizontal: 12),
+    minimumSize: const Size(0, 38),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    padding: const EdgeInsets.symmetric(horizontal: 10),
   );
 
   Future<void> _showPadSettings(BuildContext context) =>
@@ -658,6 +653,7 @@ class LivePlayerScreen extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: _label.copyWith(
                   fontSize: 14,
+                  height: 1.1,
                   fontWeight: lastBar ? FontWeight.w800 : FontWeight.w600,
                   color: lastBar
                       ? StageTheme.signalRed
@@ -667,6 +663,11 @@ class LivePlayerScreen extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 32),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
               onPressed: controller.locked ? null : () => _editSections(context, song),
               child: Text(sections.isEmpty ? '+ 섹션 추가' : '섹션 편집'),
             ),
@@ -695,7 +696,7 @@ class LivePlayerScreen extends StatelessWidget {
     final content = Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 2,
+      spacing: 1,
       children: [
         Row(
           children: [
@@ -731,7 +732,7 @@ class LivePlayerScreen extends StatelessWidget {
         ),
         if (queued || repeating)
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(6),
@@ -767,7 +768,7 @@ class LivePlayerScreen extends StatelessWidget {
                   await HapticFeedback.selectionClick();
                 },
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -788,11 +789,33 @@ class LivePlayerScreen extends StatelessWidget {
     );
   }
 
+  Widget _beatsAndTempo(Preset song) => LayoutBuilder(
+    builder: (context, size) => Column(
+      spacing: 4,
+      children: [
+        // 16박도 두 줄 안에 배치하고, 화면이 짧으면 박자 표시를 줄여 다이얼 공간을 남긴다.
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: max(size.maxHeight / 2, size.maxHeight - 60),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: max(size.maxWidth, 8 * 42.0)),
+              child: _beats(song),
+            ),
+          ),
+        ),
+        Expanded(child: _tempo(song)),
+      ],
+    ),
+  );
+
   Widget _beats(Preset song) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 10),
+    padding: const EdgeInsets.symmetric(vertical: 4),
     child: Wrap(
       alignment: WrapAlignment.center,
-      spacing: 6,
+      spacing: song.accents.length >= 8 ? 0 : 6,
       runSpacing: 4,
       children: [
         for (final (i, accent) in song.accents.indexed)
@@ -827,9 +850,9 @@ class LivePlayerScreen extends StatelessWidget {
         onTap: onTap,
         child: Container(
           key: ValueKey('beat-$number'),
-          width: 42,
-          height: 42,
-          margin: const EdgeInsets.all(3),
+          width: 38,
+          height: 38,
+          margin: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: lit
@@ -874,24 +897,25 @@ class LivePlayerScreen extends StatelessWidget {
     );
   }
 
-  Widget _tempo(Preset song, double height) => Column(
+  Widget _tempo(Preset song) => Column(
     children: [
-      _TempoDial(
-        controller: controller,
-        child: SizedBox(
-          height: (height * .38).clamp(96.0, 250.0).toDouble(),
-          width: double.infinity,
-          child: FittedBox(
-            child: Text(
-              song.bpm.toStringAsFixed(1),
-              style: const TextStyle(
-                fontFamily: 'Pretendard',
-                fontFeatures: [FontFeature.tabularFigures()],
-                color: StageTheme.accentWhite,
-                fontSize: 144,
-                height: 1.05,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -5,
+      Expanded(
+        child: _TempoDial(
+          controller: controller,
+          child: SizedBox.expand(
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: Text(
+                song.bpm.toStringAsFixed(1),
+                style: const TextStyle(
+                  fontFamily: 'Pretendard',
+                  fontFeatures: [FontFeature.tabularFigures()],
+                  color: StageTheme.accentWhite,
+                  fontSize: 144,
+                  height: 1.05,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -5,
+                ),
               ),
             ),
           ),
@@ -899,9 +923,12 @@ class LivePlayerScreen extends StatelessWidget {
       ),
       Text(
         '분당 박자 수',
-        style: _label.copyWith(color: StageTheme.mutedText, letterSpacing: 1.2),
+        style: _label.copyWith(
+          fontSize: 12,
+          color: StageTheme.mutedText,
+          letterSpacing: 1.0,
+        ),
       ),
-      const SizedBox(height: 12),
     ],
   );
 
@@ -915,7 +942,8 @@ class LivePlayerScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 3),
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 56),
+                minimumSize: const Size(0, 44),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 padding: EdgeInsets.zero,
                 backgroundColor: StageTheme.card,
                 foregroundColor: StageTheme.accentWhite,
@@ -925,7 +953,7 @@ class LivePlayerScreen extends StatelessWidget {
                 textStyle: const TextStyle(
                   fontFamily: 'Pretendard',
                   fontFeatures: [FontFeature.tabularFigures()],
-                  fontSize: 20,
+                  fontSize: 18,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -939,21 +967,16 @@ class LivePlayerScreen extends StatelessWidget {
     ],
   );
 
-  Widget _rhythm(BuildContext context, Preset song) => Wrap(
-    alignment: WrapAlignment.center,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: 8,
-    children: [
-      _badge(song.meter, StageTheme.text),
-      _badge(subdivisions[song.subdivision]!, StageTheme.text),
-      OutlinedButton.icon(
-        icon: const Icon(Icons.tune, size: 18),
-        label: const Text('박자 설정'),
-        style: _toggleStyle(false),
-        onPressed: controller.locked ? null : () => _editMeter(context, song),
-      ),
-    ],
-  );
+  Widget _rhythm(BuildContext context, Preset song) => _controlRow([
+    _badge(song.meter, StageTheme.text),
+    _badge(subdivisions[song.subdivision]!, StageTheme.text),
+    OutlinedButton.icon(
+      icon: const Icon(Icons.tune, size: 18),
+      label: const Text('박자 설정'),
+      style: _toggleStyle(false),
+      onPressed: controller.locked ? null : () => _editMeter(context, song),
+    ),
+  ]);
 
   Widget _transport(Preset? song) {
     final canTap = song != null && !controller.locked;
@@ -961,11 +984,11 @@ class LivePlayerScreen extends StatelessWidget {
     final tapping = canTap && controller.tapping;
     const style = TextStyle(
       fontFamily: 'Pretendard',
-      fontSize: 28,
+      fontSize: 24,
       fontWeight: FontWeight.w600,
     );
     return SizedBox(
-      height: 88,
+      height: controller.performanceMode ? 68 : 76,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1009,7 +1032,7 @@ class LivePlayerScreen extends StatelessWidget {
                 textStyle: style,
               ),
               onPressed: song == null ? null : controller.togglePlay,
-              icon: Icon(stopping ? Icons.stop : Icons.play_arrow, size: 34),
+              icon: Icon(stopping ? Icons.stop : Icons.play_arrow, size: 30),
               label: Text(stopping ? '정지' : '재생'),
             ),
           ),
@@ -1044,9 +1067,10 @@ class LivePlayerScreen extends StatelessWidget {
     final boundary = previous ? '첫 곡' : '마지막 곡';
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(72, 72),
+        minimumSize: const Size(62, 62),
+        fixedSize: const Size.fromHeight(62),
         visualDensity: VisualDensity.standard,
-        padding: const EdgeInsets.all(8),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         backgroundColor: _glass,
         disabledBackgroundColor: _glass,
         foregroundColor: StageTheme.text,
@@ -1064,29 +1088,34 @@ class LivePlayerScreen extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            textDirection: previous ? TextDirection.ltr : TextDirection.rtl,
-            children: [
-              Icon(previous ? Icons.skip_previous : Icons.skip_next, size: 24),
-              const SizedBox(width: 4),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(previous ? '이전 곡' : '다음 곡'),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              textDirection: previous ? TextDirection.ltr : TextDirection.rtl,
+              children: [
+                Icon(previous ? Icons.skip_previous : Icons.skip_next, size: 24),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(previous ? '이전 곡' : '다음 곡'),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            song?.title ?? (controller.current == null ? '' : boundary),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: _label.copyWith(
-              color: StageTheme.mutedText,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
+          const SizedBox(height: 2),
+          SizedBox(
+            height: 20,
+            child: Text(
+              song?.title ?? (controller.current == null ? '' : boundary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: _label.copyWith(
+                color: StageTheme.mutedText,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],
@@ -1112,7 +1141,7 @@ class _SectionRail extends StatefulWidget {
 }
 
 class _SectionRailState extends State<_SectionRail> {
-  static const _width = 132.0;
+  static const _width = 126.0;
   static const _gap = 8.0;
   final _scroll = ScrollController();
 
@@ -1146,7 +1175,7 @@ class _SectionRailState extends State<_SectionRail> {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: 78,
+    height: 72.0,
     child: MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.1,
       child: ListView.separated(

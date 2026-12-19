@@ -64,7 +64,7 @@ void main() {
     createdAt: 40,
     updatedAt: 50,
   );
-  const section = PresetSection(
+  final section = PresetSection(
     id: 'section',
     presetId: 'song',
     name: '후렴',
@@ -144,6 +144,7 @@ void main() {
     final repo = open();
     expect(repo.setlists.single.toJson(), list.toJson());
     expect(repo.presetsFor(list.id).single.toJson(), song.toJson());
+    expect(repo.sectionsFor(song.id).single.name, '후렴');
     expect(repo.sectionsFor(song.id).single.toJson(), section.toJson());
     expect(repo.introAssets.single.toJson(), intro.toJson());
     expect(repo.settings?.toJson(), settings.toJson());

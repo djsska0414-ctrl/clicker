@@ -177,6 +177,11 @@ final class ClickerFfiBindings {
                 'clicker_engine_trigger_cue',
               )
             : null,
+        triggerVoice = library.providesSymbol('clicker_engine_trigger_voice')
+            ? library.lookupFunction<_OptionNative, _Option>(
+                'clicker_engine_trigger_voice',
+              )
+            : null,
         pollBeatEvents = library.lookupFunction<
             Int32 Function(ClickerEngineHandle, Pointer<ClickerBeatEventNative>,
                 Int32), _Poll>('clicker_engine_poll_beat_events'),
@@ -211,6 +216,7 @@ final class ClickerFfiBindings {
   final _Shot loadVoicePcm;
   final _Shot? loadCuePcm;
   final _Option? triggerCue;
+  final _Option? triggerVoice;
   final _Poll pollBeatEvents;
   final _Analyze analyzeIntroPcm;
   final int Function(ClickerEngineHandle, Pointer<Float>, int) renderOffline;

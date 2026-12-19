@@ -212,6 +212,12 @@ int32_t AudioEngine::triggerCue(int32_t slot) noexcept {
     return cueTriggers_.push(slot) ? CLICKER_OK : CLICKER_QUEUE_FULL;
 }
 
+int32_t AudioEngine::triggerVoice(int32_t beatNumber) noexcept {
+    if (beatNumber < 1 || beatNumber > static_cast<int32_t>(voices_.size())) return CLICKER_INVALID_ARGUMENT;
+    if (!running_ || previewFinished() || voices_[beatNumber - 1].empty()) return CLICKER_INVALID_STATE;
+    return voiceTriggers_.push(beatNumber - 1) ? CLICKER_OK : CLICKER_QUEUE_FULL;
+}
+
 double AudioEngine::Pad::level(float volume) const noexcept {
     const double gain = 1.55 * volume;
     // 내장 합성음은 루프 파형과 기울기를 보존하도록 높은 이득만 부드럽게 제한한다.
@@ -278,6 +284,7 @@ int32_t AudioEngine::start(bool preview) {
     }
     changes_.reset();
     cueTriggers_.reset();
+    voiceTriggers_.reset();
     events_.reset();
     current_ = requested_;
     previewDone_.store(false, std::memory_order_release);
@@ -363,6 +370,8 @@ void AudioEngine::applyChanges() noexcept {
     int32_t slot;
     for (int i = 0; i < maxCommands && cueTriggers_.pop(slot); ++i)
         trigger(cues_[slot], &Settings::voice);
+    for (int i = 0; i < maxCommands && voiceTriggers_.pop(slot); ++i)
+        trigger(voices_[slot], &Settings::voice);
 }
 
 void AudioEngine::trigger(const Buffer& buffer, float Settings::*volume) noexcept {

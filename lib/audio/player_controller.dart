@@ -67,6 +67,7 @@ class PlayerController extends ChangeNotifier {
   int? queuedSectionIndex;
   bool repeatCurrentSection = false;
   int? _lastSectionBarNumber;
+  int? _cueCountdownBar;
   bool locked = false;
   bool loading = false;
   bool flashing = false;
@@ -129,6 +130,7 @@ class PlayerController extends ChangeNotifier {
 
   void _resetSections() {
     _lastSectionBarNumber = null;
+    _cueCountdownBar = null;
     _focusSection(null);
   }
 
@@ -148,6 +150,7 @@ class PlayerController extends ChangeNotifier {
 
   void _onSectionDownbeat(int barNumber) {
     if (_lastSectionBarNumber == barNumber) return;
+    _cueCountdownBar = null;
     final list = sections;
     if (list.isEmpty) return;
 
@@ -179,7 +182,10 @@ class PlayerController extends ChangeNotifier {
     if (currentSectionBar == list[currentSectionIndex!].barCount &&
         current!.sectionVoiceCue) {
       final target = nextSection;
-      if (target != null) _triggerSectionCue(target);
+      if (target != null) {
+        _triggerSectionCue(target);
+        _cueCountdownBar = barNumber;
+      }
     }
   }
 
@@ -188,6 +194,14 @@ class PlayerController extends ChangeNotifier {
       engine.triggerCue(sectionCueIndexFor(target.label));
     } on StateError {
       warning = '섹션 보이스 큐를 재생할 수 없습니다.';
+    }
+  }
+
+  void _triggerVoiceCountdown(int remaining) {
+    try {
+      engine.triggerVoice(remaining);
+    } on StateError {
+      warning = '카운트다운 보이스를 재생할 수 없습니다.';
     }
   }
 
@@ -208,9 +222,20 @@ class PlayerController extends ChangeNotifier {
     unawaited(_subscription?.cancel());
     _subscription = engine.beatEvents.listen((event) {
       if (!playing || request != _generation) return;
-      if (performanceMode && !event.isCountIn && event.beatNumber == 1) {
-        _onSectionDownbeat(event.barNumber);
-        if (request != _generation) return;
+      if (performanceMode && !event.isCountIn) {
+        if (event.beatNumber == 1) {
+          _onSectionDownbeat(event.barNumber);
+          if (request != _generation) return;
+        } else if (event.beatNumber >= 2 &&
+            _cueCountdownBar == event.barNumber) {
+          final song = current;
+          if (song != null && song.sectionVoiceCue) {
+            final remaining = song.numerator - event.beatNumber + 1;
+            if (remaining >= 1 && remaining <= 3) {
+              _triggerVoiceCountdown(remaining);
+            }
+          }
+        }
       }
       beat = event;
       flashing = settings.visualFlash;
@@ -440,7 +465,7 @@ class PlayerController extends ChangeNotifier {
 
   void togglePad() {
     final song = current;
-    if (locked || song == null || song.hasIntro) return;
+    if (locked || song == null) return;
     final active = !padOn;
     engine.togglePad(active);
     _save(song.copyWith(padEnabled: active));
@@ -581,22 +606,10 @@ class PlayerController extends ChangeNotifier {
       engine.clearIntro();
       engine.applyPreset(song);
       final ready = _prepareAssets(song);
-      final asset = song.hasIntro
-          ? repository.getIntroAsset(song.introAssetId!)
-          : null;
-      if (ready != null || asset != null) {
+      if (ready != null) {
         loading = true;
         notifyListeners();
-        if (ready != null) await ready;
-        if (request != _generation) return;
-      }
-      if (asset != null) {
-        try {
-          await engine.loadIntro(asset, song);
-        } on Exception {
-          if (request != _generation) return;
-          warning = '인트로를 읽을 수 없어 대체 오프닝으로 재생합니다.';
-        }
+        await ready;
       }
       if (request != _generation) return;
       _listenForBeats(request);

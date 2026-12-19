@@ -147,12 +147,9 @@ class _SetlistManagerScreenState extends State<SetlistManagerScreen> {
                     style: const TextStyle(
                       fontFamily: 'Pretendard', fontSize: 13, color: StageTheme.mutedText,
                     )),
-                  if (song.hasIntro || song.padEnabled) ...[
+                  if (song.padEnabled) ...[
                     const SizedBox(height: 8),
-                    Wrap(spacing: 6, runSpacing: 4, children: [
-                      if (song.hasIntro) _badge('[INTRO]', '인트로'),
-                      if (song.padEnabled) _badge('[PAD]', '패드'),
-                    ]),
+                    _badge('[PAD]', '패드'),
                   ],
                 ]),
               ),

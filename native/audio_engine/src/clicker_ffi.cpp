@@ -166,6 +166,11 @@ int32_t clicker_engine_trigger_cue(ClickerEngineHandle h, int32_t slot) {
     return h->engine.triggerCue(slot);
 }
 
+int32_t clicker_engine_trigger_voice(ClickerEngineHandle h, int32_t beat) {
+    if (!h) return CLICKER_INVALID_ARGUMENT;
+    return h->engine.triggerVoice(beat);
+}
+
 int32_t clicker_engine_poll_beat_events(ClickerEngineHandle h, ClickerBeatEvent* events, int32_t capacity) {
     if (!h || capacity < 0 || (capacity && !events)) return CLICKER_INVALID_ARGUMENT;
     return h->engine.poll(events, capacity);
