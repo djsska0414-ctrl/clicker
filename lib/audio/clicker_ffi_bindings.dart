@@ -146,6 +146,12 @@ final class ClickerFfiBindings {
             int Function(ClickerEngineHandle, int, int)>(
           'clicker_engine_set_count_in_config',
         ),
+        setCountInSectionCue =
+            library.providesSymbol('clicker_engine_set_count_in_section_cue')
+                ? library.lookupFunction<_OptionNative, _Option>(
+                    'clicker_engine_set_count_in_section_cue',
+                  )
+                : null,
         loadIntroPcm = library.lookupFunction<
             Int32 Function(ClickerEngineHandle, Pointer<Float>, Int32, Int32,
                 Double, Double, Double, Double, Int32), _Intro>(
@@ -208,6 +214,7 @@ final class ClickerFfiBindings {
   final _Option setPadSustainBeats;
   final _Option togglePad;
   final int Function(ClickerEngineHandle, int, int) setCountInConfig;
+  final _Option? setCountInSectionCue;
   final _Intro loadIntroPcm;
   final _Command clearIntro;
   final _Command previewIntroTransition;

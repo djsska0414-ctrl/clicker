@@ -127,10 +127,18 @@ void main() {
     final player = _player(InMemoryClickerRepository())
       ..saveSections('a', _sections([3, 2]))
       ..toggleCountIn();
+    final engine = player.engine as SimulatedAudioEngineAdapter;
     await player.togglePlay();
     await tester.pump();
     expect(player.beat!.isCountIn, isTrue);
     expect(player.currentSectionIndex, isNull);
+    expect(engine.triggeredCues, [readyCueIndex]);
+    expect(engine.triggeredVoices, isEmpty);
+    await tester.pump(_beat * 3);
+    expect(player.beat!.isCountIn, isTrue);
+    expect(player.currentSectionIndex, isNull);
+    expect(engine.triggeredCues, [readyCueIndex]);
+    expect(engine.triggeredVoices, [3, 2, 1]);
 
     void check(int bar, int beat, int index, int sectionBar, int remaining) {
       final BeatEventData event = player.beat!;
@@ -141,7 +149,7 @@ void main() {
       expect(player.remainingBarsInSection, remaining);
     }
 
-    await tester.pump(_bar);
+    await tester.pump(_beat);
     check(1, 1, 0, 1, 2);
     await tester.pump(_beat * 3);
     check(1, 4, 0, 1, 2);
@@ -201,8 +209,9 @@ void main() {
     await tester.tap(find.text('+ 섹션 추가'));
     await tester.pumpAndSettle();
     expect(find.byType(SectionEditorScreen), findsOneWidget);
-    expect(find.text('Section Timeline'), findsOneWidget);
-    expect(find.text('Add Section'), findsOneWidget);
+    expect(find.text('섹션 타임라인 편집'), findsOneWidget);
+    expect(find.text('저장'), findsOneWidget);
+    expect(find.text('섹션 추가'), findsOneWidget);
     for (final label in _labels) {
       expect(find.widgetWithText(ActionChip, '+ $label'), findsOneWidget);
     }
@@ -227,27 +236,27 @@ void main() {
     ]) {
       await tapInEditor(find.text(chip));
     }
-    expect(find.byTooltip('Remove section'), findsNWidgets(6));
+    expect(find.byTooltip('섹션 삭제'), findsNWidgets(6));
     final intro = tester.getRect(find.widgetWithText(Card, 'Intro'));
     final chorus = tester.getRect(find.widgetWithText(Card, 'Chorus'));
     expect(chorus.top, intro.top);
     expect(chorus.left, greaterThanOrEqualTo(intro.right));
 
-    await tapInEditor(inCard('Pre', find.byTooltip('Increase bars')));
-    expect(inCard('Pre', find.text('5 Bars')), findsOneWidget);
-    await tapInEditor(inCard('Chorus', find.byTooltip('Decrease bars')));
-    expect(inCard('Chorus', find.text('7 Bars')), findsOneWidget);
-    await tapInEditor(inCard('Pre', find.byTooltip('Move earlier')));
+    await tapInEditor(inCard('Pre', find.byTooltip('한 마디 늘리기')));
+    expect(inCard('Pre', find.text('5마디')), findsOneWidget);
+    await tapInEditor(inCard('Chorus', find.byTooltip('한 마디 줄이기')));
+    expect(inCard('Chorus', find.text('7마디')), findsOneWidget);
+    await tapInEditor(inCard('Pre', find.byTooltip('앞으로 이동')));
     expect(inCard('Pre', find.text('02')), findsOneWidget);
-    await tapInEditor(inCard('Outro', find.byTooltip('Move later')));
+    await tapInEditor(inCard('Outro', find.byTooltip('뒤로 이동')));
     expect(inCard('Outro', find.text('06')), findsOneWidget);
-    await tapInEditor(inCard('Interlude', find.byTooltip('Remove section')));
+    await tapInEditor(inCard('Interlude', find.byTooltip('섹션 삭제')));
     expect(find.widgetWithText(Card, 'Interlude'), findsNothing);
 
-    for (final label in ['Section Voice Cue', 'Auto-Advance Next Song']) {
+    for (final label in ['섹션 전환 시 보이스 안내', '다음 곡으로 자동 이어가기']) {
       await tapInEditor(find.widgetWithText(SwitchListTile, label));
     }
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.text('저장'));
     await tester.pumpAndSettle();
     expect(find.byType(SectionEditorScreen), findsNothing);
     expect(player.sections.map((s) => (s.label, s.barCount)), [
@@ -269,7 +278,7 @@ void main() {
     await tester.tap(find.text('섹션 편집'));
     await tester.pumpAndSettle();
     expect(find.byType(SectionEditorScreen), findsOneWidget);
-    expect(inCard('Pre', find.text('5 Bars')), findsOneWidget);
+    expect(inCard('Pre', find.text('5마디')), findsOneWidget);
     expect(inCard('Solo', find.text('04')), findsOneWidget);
   });
 

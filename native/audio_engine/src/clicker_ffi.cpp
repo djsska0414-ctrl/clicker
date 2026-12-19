@@ -126,6 +126,11 @@ int32_t clicker_engine_set_count_in_config(ClickerEngineHandle h, int32_t bars, 
     return h->engine.configure(s);
 }
 
+int32_t clicker_engine_set_count_in_section_cue(ClickerEngineHandle h, int32_t cue_index_or_neg1) {
+    if (!h) return CLICKER_INVALID_ARGUMENT;
+    return h->engine.setCountInSectionCue(cue_index_or_neg1);
+}
+
 int32_t clicker_engine_load_intro_pcm(ClickerEngineHandle h, const float* pcm, int32_t frames,
                                      int32_t rate, double start, double duration, double entry,
                                      double offset, int32_t equalPower) {

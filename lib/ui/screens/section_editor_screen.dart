@@ -95,7 +95,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Could not save the timeline. Check the song and section settings.',
+            '섹션 타임라인을 저장할 수 없습니다. 곡과 섹션 설정을 확인해 주세요.',
           ),
         ),
       );
@@ -123,7 +123,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
         child: Text(
-          '$bars Bars · Est. ${seconds ~/ 60}:$remainder · '
+          '총 ${bars}마디 · 예상 길이 ${seconds ~/ 60}분 ${remainder}초 · '
           '${preset.bpm.toStringAsFixed(1)} BPM',
           style: _text,
           textAlign: TextAlign.center,
@@ -179,7 +179,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
         SizedBox(
           width: 30,
           child: IconButton(
-            tooltip: 'Remove section',
+            tooltip: '섹션 삭제',
             icon: const Icon(Icons.close_rounded, size: 18),
             color: StageTheme.mutedText,
             onPressed: () => setState(() => _sections.removeAt(index)),
@@ -201,7 +201,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
       child: Row(
         children: [
           IconButton(
-            tooltip: 'Decrease bars',
+            tooltip: '한 마디 줄이기',
             icon: const Icon(Icons.remove_rounded, size: 18),
             onPressed: bars > 1 ? () => changeBars(bars - 1) : null,
           ),
@@ -209,14 +209,14 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                '$bars Bars',
-                semanticsLabel: '$bars bars',
+                '${bars}마디',
+                semanticsLabel: '${bars}마디',
                 style: _text,
               ),
             ),
           ),
           IconButton(
-            tooltip: 'Increase bars',
+            tooltip: '한 마디 늘리기',
             icon: const Icon(Icons.add_rounded, size: 18),
             onPressed: bars < 64 ? () => changeBars(bars + 1) : null,
           ),
@@ -230,7 +230,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         IconButton(
-          tooltip: 'Move earlier',
+          tooltip: '앞으로 이동',
           icon: const Icon(Icons.chevron_left_rounded),
           onPressed: index == 0 ? null : () => _reorder(index, index - 1),
         ),
@@ -238,10 +238,10 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
           Icons.drag_indicator_rounded,
           size: 20,
           color: StageTheme.disabled,
-          semanticLabel: 'Long press and drag to reorder',
+          semanticLabel: '길게 눌러 드래그하여 순서 변경',
         ),
         IconButton(
-          tooltip: 'Move later',
+          tooltip: '뒤로 이동',
           icon: const Icon(Icons.chevron_right_rounded),
           onPressed: index == _sections.length - 1
               ? null
@@ -346,7 +346,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
         children: [
           _summary(),
           const SizedBox(height: 20),
-          const Text('Add Section', style: _text),
+          const Text('섹션 추가', style: _text),
           const SizedBox(height: 10),
           _palette(),
           const SizedBox(height: 20),
@@ -354,7 +354,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 24),
               child: Text(
-                'Tap a section above to build your timeline.',
+                '위에서 섹션을 선택해 추가하세요.',
                 textAlign: TextAlign.center,
                 style: _muted,
               ),
@@ -370,15 +370,15 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
             ),
           const SizedBox(height: 20),
           _option(
-            'Section Voice Cue',
-            'Announce next section + 3-2-1 on last bar',
+            '섹션 전환 시 보이스 안내',
+            '카운트인(Ready) 및 전환 직전 마디에 보이스 + 3-2-1 재생',
             _voiceCue,
             (value) => setState(() => _voiceCue = value),
           ),
           const SizedBox(height: 12),
           _option(
-            'Auto-Advance Next Song',
-            'Continue to the next song in setlist at the end',
+            '다음 곡으로 자동 이어가기',
+            '마지막 섹션 종료 시 셋리스트 다음 곡으로 자동 전환',
             _autoAdvance,
             (value) => setState(() => _autoAdvance = value),
           ),
@@ -397,7 +397,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
           titleSpacing: 0,
           scrolledUnderElevation: 0,
           title: Text(
-            'Section Timeline',
+            '섹션 타임라인 편집',
             style: _text.copyWith(fontSize: 20, fontWeight: FontWeight.w700),
           ),
           actions: [
@@ -414,7 +414,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
                 ),
                 onPressed: _save,
                 icon: const Icon(Icons.check_rounded, size: 18),
-                label: const Text('Save'),
+                label: const Text('저장'),
               ),
             ),
           ],

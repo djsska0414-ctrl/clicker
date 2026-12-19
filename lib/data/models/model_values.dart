@@ -64,6 +64,10 @@ const sectionTypes = [
   (defaultBars: 4, cueFile: 'section', color: 0xFFFBBF24),
 ];
 
+// 9번 슬롯은 첫 섹션부터 시작할 때 카운트인에서 재생하는 Ready 보이스 큐다.
+const readyCueIndex = 9;
+const readyCueFile = 'ready';
+
 String normalizeSectionLabel(String label) {
   final trimmed = label.trim();
   return switch (trimmed.toLowerCase()) {

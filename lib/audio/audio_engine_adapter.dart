@@ -67,6 +67,7 @@ abstract interface class AudioEngineAdapter {
   void setPadSustainBeats(int sustainBeats);
   void togglePad([bool? active]);
   void setCountInConfig(int bars, {bool withClick = true});
+  void setCountInSectionCue(int cueIndex);
   Future<void> loadIntro(IntroAsset asset, Preset preset, {WavAudio? audio});
   void loadIntroPcm(
     List<double> stereo, {
@@ -128,6 +129,7 @@ abstract base class _Playback implements AudioEngineAdapter {
   int _denominator = 4;
   List<int> _accents = Preset.defaultAccents(4);
   int _countInBars = 0;
+  int _countInSectionCue = -1;
   bool _padEnabled = false;
   int _padSustainBeats = 0;
 
@@ -275,6 +277,17 @@ abstract base class _Playback implements AudioEngineAdapter {
   }
 
   @override
+  void setCountInSectionCue(int cueIndex) {
+    _checkOpen();
+    RangeError.checkValueInInterval(cueIndex, -1, 15);
+    final setCue = _native?.api.setCountInSectionCue;
+    if (setCue != null) {
+      _native?.command((_, handle) => setCue(handle, cueIndex));
+    }
+    _countInSectionCue = cueIndex;
+  }
+
+  @override
   Future<void> loadIntro(IntroAsset asset, Preset preset, {WavAudio? audio}) async {
     _checkOpen(stopped: true);
     final request = ++_introRequest;
@@ -366,7 +379,7 @@ abstract base class _Playback implements AudioEngineAdapter {
   @override
   void loadCuePcm(int cueIndex, Float32List monoPcm) {
     _checkOpen(stopped: true);
-    RangeError.checkValidIndex(cueIndex, sectionTypeOrder);
+    RangeError.checkValueInInterval(cueIndex, 0, 15);
     RangeError.checkValueInInterval(monoPcm.length, 1, 10 * sampleRate);
     final load = _native?.api.loadCuePcm;
     if (load == null) return;
@@ -378,7 +391,7 @@ abstract base class _Playback implements AudioEngineAdapter {
   @override
   void triggerCue(int cueIndex) {
     _checkOpen();
-    RangeError.checkValidIndex(cueIndex, sectionTypeOrder);
+    RangeError.checkValueInInterval(cueIndex, 0, 15);
     final trigger = _native?.api.triggerCue;
     if (trigger == null) return;
     _native?.command((_, handle) => trigger(handle, cueIndex));
@@ -531,6 +544,14 @@ final class SimulatedAudioEngineAdapter extends _Playback {
       previousFrame = frame;
       while (nextFrame.round() <= frame) {
         if (beat > _accents.length) beat = 1;
+        if (remaining == 1 && _countInSectionCue >= 0) {
+          if (beat == 1) {
+            triggeredCues.add(_countInSectionCue);
+          } else {
+            final left = _accents.length - beat + 1;
+            if (left >= 1 && left <= 3) triggeredVoices.add(left);
+          }
+        }
         _emit(BeatEventData(
           samplePosition: nextFrame.round(),
           barNumber: bar,

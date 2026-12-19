@@ -247,12 +247,21 @@ int32_t AudioEngine::setPadSustainBeats(int32_t beats) noexcept {
     return configure(settings);
 }
 
+int32_t AudioEngine::setCountInSectionCue(int32_t cueSlot) noexcept {
+    if (cueSlot < -1 || cueSlot >= static_cast<int32_t>(cues_.size())) return CLICKER_INVALID_ARGUMENT;
+    auto s = requested_;
+    s.countInSectionCue = cueSlot;
+    return configure(s);
+}
+
 int32_t AudioEngine::configure(const Settings& settings) noexcept {
     const auto& s = settings;
     if (!(s.bpm >= 20 && s.bpm <= 400) || s.numerator < 1 || s.numerator > 16 ||
         s.denominator < 1 || s.denominator > 32 || (s.denominator & (s.denominator - 1)) ||
         s.subdivision < 0 || s.subdivision > 4 || s.key < 0 || s.key > 11 ||
-        s.bars < 0 || s.bars > 2) return CLICKER_INVALID_ARGUMENT;
+        s.bars < 0 || s.bars > 2 ||
+        s.countInSectionCue < -1 || s.countInSectionCue >= static_cast<int32_t>(cues_.size()))
+        return CLICKER_INVALID_ARGUMENT;
     for (int level : s.accents)
         if (level < 0 || level > 2) return CLICKER_INVALID_ARGUMENT;
     for (float gain : {s.click, s.subdiv, s.pad, s.voice, s.intro})
@@ -401,7 +410,20 @@ void AudioEngine::onBeat() noexcept {
         ++regularBeats_;
     }
     const auto accent = current_.accents[beat_ - 1];
-    if (counting) trigger(voices_[beat_ - 1], &Settings::voice);
+    if (counting) {
+        if (countBars_ == 1 && current_.countInSectionCue >= 0 &&
+            current_.countInSectionCue < static_cast<int32_t>(cues_.size())) {
+            if (beat_ == 1) {
+                trigger(cues_[current_.countInSectionCue], &Settings::voice);
+            } else {
+                const int32_t remaining = current_.numerator - beat_ + 1;
+                if (remaining >= 1 && remaining <= 3)
+                    trigger(voices_[remaining - 1], &Settings::voice);
+            }
+        } else {
+            trigger(voices_[beat_ - 1], &Settings::voice);
+        }
+    }
     if (!counting || current_.withClick) trigger(clicks_[accent], &Settings::click);
     events_.push({cursor_, bar_, beat_, accent, counting ? 1 : 0});
     if (++beat_ > current_.numerator) {

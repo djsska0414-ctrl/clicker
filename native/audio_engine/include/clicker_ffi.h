@@ -82,6 +82,10 @@ CLICKER_API int32_t clicker_engine_set_pad_sustain_beats(ClickerEngineHandle han
 CLICKER_API int32_t clicker_engine_toggle_pad(ClickerEngineHandle handle, int32_t active);
 CLICKER_API int32_t clicker_engine_set_count_in_config(
     ClickerEngineHandle handle, int32_t bars, int32_t with_click);
+/* -1은 기본 카운트인 음성을 사용한다. 0~15는 마지막 카운트인 마디의 첫 박에
+   해당 큐를 재생하고 남은 박 중 최대 세 박을 거꾸로 센다. */
+CLICKER_API int32_t clicker_engine_set_count_in_section_cue(
+    ClickerEngineHandle handle, int32_t cue_index_or_neg1);
 
 /* 정지 중에만 교체할 수 있다. 인트로는 좌우 교차 배열이며 반환 전에 복사한다. */
 CLICKER_API int32_t clicker_engine_load_intro_pcm(
@@ -97,7 +101,7 @@ CLICKER_API int32_t clicker_engine_load_click_pcm(
 CLICKER_API int32_t clicker_engine_load_voice_pcm(
     ClickerEngineHandle handle, int32_t beat_number_1_to_16, const float* mono_pcm, int32_t frame_count);
 /* 큐 슬롯은 0~15번이다. 0 인트로, 1 벌스, 2 프리, 3 코러스, 4 브리지,
-   5 인터루드, 6 아웃트로, 7 솔로, 8 섹션으로 사용한다.
+   5 인터루드, 6 아웃트로, 7 솔로, 8 섹션, 9 레디로 사용한다.
    정지 중에 엔진 샘플레이트의 모노 음원을 최대 10초까지 복사한다. */
 CLICKER_API int32_t clicker_engine_load_cue_pcm(
     ClickerEngineHandle handle, int32_t cue_index_0_to_15, const float* mono_pcm, int32_t frame_count);

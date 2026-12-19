@@ -21,6 +21,7 @@ struct Settings {
     int32_t key = 0, bars = 0, sustainBeats = 0;
     bool padEnabled = false, withClick = true;
     uint32_t padRevision = 0;
+    int32_t countInSectionCue = -1;
 };
 
 class AudioEngine {
@@ -33,6 +34,7 @@ public:
     void stop() noexcept;
     const Settings& settings() const noexcept { return requested_; }
     int32_t configure(const Settings& settings) noexcept;
+    int32_t setCountInSectionCue(int32_t cueSlot) noexcept;
     int32_t loadIntro(const float* stereo, int32_t frames, int32_t rate,
                       double fadeStart, double duration, double entry, double offset, bool equalPower);
     int32_t clearIntro() noexcept;

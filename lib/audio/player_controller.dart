@@ -189,6 +189,18 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  int _countInCueSlotFor(Preset song) {
+    if (!performanceMode ||
+        sections.isEmpty ||
+        !song.sectionVoiceCue ||
+        song.countInBars <= 0) {
+      return -1;
+    }
+    final startIndex = queuedSectionIndex ?? currentSectionIndex ?? 0;
+    if (startIndex <= 0 || startIndex >= sections.length) return readyCueIndex;
+    return sectionCueIndexFor(sections[startIndex].label);
+  }
+
   void _triggerSectionCue(PresetSection target) {
     try {
       engine.triggerCue(sectionCueIndexFor(target.label));
@@ -314,6 +326,7 @@ class PlayerController extends ChangeNotifier {
     }
     if (song != null) {
       engine.applyPreset(song);
+      engine.setCountInSectionCue(_countInCueSlotFor(song));
       unawaited(_prepareAssets(song));
     }
     _stopService();
@@ -605,6 +618,7 @@ class PlayerController extends ChangeNotifier {
     try {
       engine.clearIntro();
       engine.applyPreset(song);
+      engine.setCountInSectionCue(_countInCueSlotFor(song));
       final ready = _prepareAssets(song);
       if (ready != null) {
         loading = true;
