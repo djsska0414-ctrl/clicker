@@ -172,6 +172,17 @@ final class ClickerFfiBindings {
         loadVoicePcm = library.lookupFunction<_ShotNative, _Shot>(
           'clicker_engine_load_voice_pcm',
         ),
+        // 섹션 큐가 없는 이전 엔진에서도 기존 클릭과 카운트인은 유지한다.
+        loadCuePcm = library.providesSymbol('clicker_engine_load_cue_pcm')
+            ? library.lookupFunction<_ShotNative, _Shot>(
+                'clicker_engine_load_cue_pcm',
+              )
+            : null,
+        triggerCue = library.providesSymbol('clicker_engine_trigger_cue')
+            ? library.lookupFunction<_OptionNative, _Option>(
+                'clicker_engine_trigger_cue',
+              )
+            : null,
         pollBeatEvents = library.lookupFunction<
             Int32 Function(ClickerEngineHandle, Pointer<ClickerBeatEventNative>,
                 Int32), _Poll>('clicker_engine_poll_beat_events'),
@@ -204,6 +215,8 @@ final class ClickerFfiBindings {
   final _Shot loadClickPcm;
   final _LoadPad loadPadPcm;
   final _Shot loadVoicePcm;
+  final _Shot? loadCuePcm;
+  final _Option? triggerCue;
   final _Poll pollBeatEvents;
   final _Analyze analyzeIntroPcm;
   final int Function(ClickerEngineHandle, Pointer<Float>, int) renderOffline;

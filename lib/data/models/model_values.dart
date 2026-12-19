@@ -40,5 +40,26 @@ const voicePacks = {'en_male': '영어 남성', 'en_female': '영어 여성'};
 String normalizeVoicePack(Object? id) =>
     id is String && voicePacks.containsKey(id) ? id : 'en_male';
 
+// 표시 순서가 엔진의 보이스 큐 번호(0~4)와 같다.
+const sectionTypeOrder = ['인트로', '벌스', '코러스', '브릿지', '섹션'];
+const sectionTypes = [
+  (defaultBars: 4, cueFile: 'intro', color: 0xFF60A5FA),
+  (defaultBars: 8, cueFile: 'verse', color: 0xFF34D399),
+  (defaultBars: 8, cueFile: 'chorus', color: 0xFFFF6363),
+  (defaultBars: 4, cueFile: 'bridge', color: 0xFFC084FC),
+  (defaultBars: 4, cueFile: 'section', color: 0xFFFBBF24),
+];
+
+int sectionCueIndexFor(String label) {
+  final index = sectionTypeOrder.indexOf(label.trim());
+  return index < 0 ? sectionTypeOrder.length - 1 : index;
+}
+
+int sectionDefaultBarsFor(String label) =>
+    sectionTypes[sectionCueIndexFor(label)].defaultBars;
+
+int sectionColorFor(String label) =>
+    sectionTypes[sectionCueIndexFor(label)].color;
+
 const denominators = [2,4,8,16];
 const bufferSizes = [64,128,256,512];

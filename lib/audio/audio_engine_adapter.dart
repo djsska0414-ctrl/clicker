@@ -82,6 +82,8 @@ abstract interface class AudioEngineAdapter {
   void loadClickPcm(int accentLevel, List<double> mono);
   void loadPadPcm(int keyIndex, Float32List monoPcm);
   void loadVoicePcm(int beatNumber, List<double> mono);
+  void loadCuePcm(int cueIndex, Float32List monoPcm);
+  void triggerCue(int cueIndex);
   IntroAnalysisData? analyzeIntroPcm(List<double> mono, int sampleRate);
   void dispose();
 }
@@ -364,6 +366,27 @@ abstract base class _Playback implements AudioEngineAdapter {
   }
 
   @override
+  void loadCuePcm(int cueIndex, Float32List monoPcm) {
+    _checkOpen(stopped: true);
+    RangeError.checkValidIndex(cueIndex, sectionTypeOrder);
+    RangeError.checkValueInInterval(monoPcm.length, 1, 10 * sampleRate);
+    final load = _native?.api.loadCuePcm;
+    if (load == null) return;
+    _native?.withPcm<void>(monoPcm, (_, handle, data) {
+      _checkStatus(load(handle, cueIndex, data, monoPcm.length));
+    });
+  }
+
+  @override
+  void triggerCue(int cueIndex) {
+    _checkOpen();
+    RangeError.checkValidIndex(cueIndex, sectionTypeOrder);
+    final trigger = _native?.api.triggerCue;
+    if (trigger == null) return;
+    _native?.command((_, handle) => trigger(handle, cueIndex));
+  }
+
+  @override
   IntroAnalysisData? analyzeIntroPcm(List<double> mono, int sampleRate) {
     _checkOpen();
     RangeError.checkValueInInterval(sampleRate, 8000, 384000);
@@ -459,6 +482,14 @@ abstract base class _Playback implements AudioEngineAdapter {
 
 final class SimulatedAudioEngineAdapter extends _Playback {
   SimulatedAudioEngineAdapter({int sampleRate = 48000}) : super(sampleRate);
+
+  final List<int> triggeredCues = [];
+
+  @override
+  void triggerCue(int cueIndex) {
+    super.triggerCue(cueIndex);
+    triggeredCues.add(cueIndex);
+  }
 
   @override
   _NativeEngine? get _native => null;

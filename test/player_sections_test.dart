@@ -1,0 +1,177 @@
+import 'package:clicker/audio/audio_engine_adapter.dart';
+import 'package:clicker/audio/background_playback_bridge.dart';
+import 'package:clicker/audio/player_controller.dart';
+import 'package:clicker/data/models.dart';
+import 'package:clicker/data/repositories/clicker_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const intro = PresetSection(id: 'i', presetId: 'a', name: '인트로', bars: 2);
+  const verse = PresetSection(id: 'v', presetId: 'a', label: '벌스', barCount: 1);
+  const chorus = PresetSection(
+    id: 'c',
+    presetId: 'a',
+    label: '코러스',
+    barCount: 3,
+  );
+  const beat = Duration(milliseconds: 500);
+  const bar = Duration(seconds: 1);
+  late InMemoryClickerRepository repo;
+  late SimulatedAudioEngineAdapter engine;
+  late PlayerController player;
+
+  setUp(() {
+    repo = InMemoryClickerRepository()
+      ..saveSetlist(const Setlist(id: 'list', name: '공연'));
+    for (final (order, id) in const ['a', 'b'].indexed) {
+      repo.savePreset(
+        Preset(
+          id: id,
+          setlistId: 'list',
+          title: id,
+          sortOrder: order,
+          numerator: 2,
+          countInBars: 0,
+        ),
+      );
+    }
+    engine = SimulatedAudioEngineAdapter();
+    player = PlayerController(
+      repo,
+      engine: engine,
+      initialPerformanceMode: true,
+      backgroundBridge: const NoopBackgroundPlaybackBridge(),
+    );
+  });
+
+  tearDown(() {
+    player.dispose();
+    engine.dispose();
+  });
+
+  test('섹션 유형의 기본 마디 수와 큐 번호를 유지하고 이전 프리셋을 복원한다', () {
+    expect(sectionTypeOrder.map(sectionDefaultBarsFor), [4, 8, 8, 4, 4]);
+    expect(sectionTypeOrder.map(sectionCueIndexFor), [0, 1, 2, 3, 4]);
+    expect(sectionCueIndexFor('간주'), 4);
+    final row = player.current!.toMap()
+      ..remove('section_voice_cue')
+      ..remove('auto_advance_next_song');
+    final old = Preset.fromMap(row);
+    expect(old.sectionVoiceCue, isTrue);
+    expect(old.autoAdvanceNextSong, isFalse);
+    final edited = old.copyWith(
+      sectionVoiceCue: false,
+      autoAdvanceNextSong: true,
+    );
+    expect(Preset.fromJson(edited.toJson()).toMap(), edited.toMap());
+    expect(edited.toMap()['section_voice_cue'], 0);
+    expect(edited.toMap()['auto_advance_next_song'], 1);
+  });
+
+  test('곡별로 순서를 다시 매기고 잘못된 목록을 저장해도 기존 구성을 보존한다', () {
+    player.saveSections('a', [intro, verse], sectionVoiceCue: false);
+    player.saveSections('a', [chorus, intro], autoAdvanceNextSong: true);
+    expect(player.sections.map((s) => s.id), ['c', 'i']);
+    expect(player.sections.map((s) => s.sectionOrder), [0, 1]);
+    expect(repo.getSection('v'), isNull);
+    expect(player.current!.sectionVoiceCue, isFalse);
+    expect(player.current!.autoAdvanceNextSong, isTrue);
+    expect(() => player.saveSections('b', [intro]), throwsFormatException);
+    expect(
+      () => player.saveSections('a', [verse.copyWith(barCount: 0)]),
+      throwsFormatException,
+    );
+    expect(player.sections.map((s) => s.id), ['c', 'i']);
+    player.saveSections('a', []);
+    expect(player.sections, isEmpty);
+  });
+
+  testWidgets('카운트인을 제외하고 마지막 마디 첫 박에만 안내한 뒤 곡 끝에서 멈춘다', (tester) async {
+    player.saveSections('a', [intro, verse]);
+    player.toggleCountIn();
+    await player.togglePlay();
+    await tester.pump();
+    expect(player.beat!.isCountIn, isTrue);
+    expect(player.currentSection, isNull);
+    await tester.pump(bar);
+    expect(player.currentSectionIndex, 0);
+    expect(player.currentSectionBar, 1);
+    expect(player.remainingBarsInSection, 1);
+    await tester.pump(beat);
+    expect(engine.triggeredCues, isEmpty);
+    await tester.pump(beat);
+    expect(player.currentSectionBar, 2);
+    expect(player.remainingBarsInSection, 0);
+    expect(engine.triggeredCues, [1]);
+    await tester.pump(bar);
+    expect(player.currentSection?.id, 'v');
+    expect(player.nextSection, isNull);
+    expect(player.playing, isTrue);
+    await tester.pump(bar);
+    expect(player.playing, isFalse);
+    expect(player.currentSectionIndex, isNull);
+    expect(engine.triggeredCues, [1]);
+  });
+
+  testWidgets('미리 선택한 섹션에서 시작하고 다음 마디에 점프와 반복을 한 번씩 적용한다', (tester) async {
+    player.saveSections('a', [intro, verse, chorus]);
+    player.tapSectionCard(2);
+    expect(player.currentSectionBar, 1);
+    await player.togglePlay();
+    await tester.pump();
+    expect(player.currentSectionIndex, 2);
+    expect(player.currentSectionBar, 1);
+    player.tapSectionCard(0);
+    player.tapSectionCard(0);
+    expect(player.queuedSectionIndex, isNull);
+    player.tapSectionCard(2);
+    expect(player.repeatCurrentSection, isTrue);
+    player.tapSectionCard(1);
+    expect(player.repeatCurrentSection, isFalse);
+    expect(player.nextSection?.id, 'v');
+    await tester.pump(beat);
+    expect(player.currentSectionIndex, 2);
+    await tester.pump(beat);
+    expect(player.currentSectionIndex, 1);
+    expect(player.queuedSectionIndex, isNull);
+    expect(engine.triggeredCues, [2]);
+    await tester.pump(bar);
+    await tester.pump(bar);
+    expect(player.currentSectionBar, 2);
+    player.tapSectionCard(0);
+    player.tapSectionCard(2);
+    expect(player.queuedSectionIndex, isNull);
+    expect(player.nextSection?.id, 'c');
+    await tester.pump(bar);
+    expect(player.currentSectionBar, 1);
+    expect(player.repeatCurrentSection, isFalse);
+    await tester.pump(bar);
+    expect(player.currentSectionBar, 2);
+    player.stop();
+  });
+
+  testWidgets('안내를 끄고 잠가도 다음 곡으로 넘어가며 마지막 곡에서는 멈춘다', (tester) async {
+    player.saveSections(
+      'a',
+      [verse],
+      sectionVoiceCue: false,
+      autoAdvanceNextSong: true,
+    );
+    player.saveSections(
+      'b',
+      [intro.copyWith(bars: 1)],
+      autoAdvanceNextSong: true,
+    );
+    await player.togglePlay();
+    await tester.pump();
+    player.toggleLock();
+    await tester.pump(bar);
+    expect(player.current?.id, 'b');
+    expect(player.currentSection?.id, 'i');
+    expect(player.currentSectionBar, 1);
+    expect(player.playing, isTrue);
+    expect(engine.triggeredCues, isEmpty);
+    await tester.pump(bar);
+    expect(player.playing, isFalse);
+  });
+}

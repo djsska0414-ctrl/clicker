@@ -62,6 +62,11 @@ class PlayerController extends ChangeNotifier {
   String? _sound;
   String? _voicePack;
   BeatEventData? beat;
+  int? currentSectionIndex;
+  int currentSectionBar = 1;
+  int? queuedSectionIndex;
+  bool repeatCurrentSection = false;
+  int? _lastSectionBarNumber;
   bool locked = false;
   bool loading = false;
   bool flashing = false;
@@ -80,6 +85,112 @@ class PlayerController extends ChangeNotifier {
   int get index => songs.indexWhere((p) => p.id == current?.id);
   bool get padOn => playing ? engine.isPadActive : (current?.padEnabled ?? false);
 
+  List<PresetSection> get sections => !performanceMode || current == null
+      ? const []
+      : repository.sectionsFor(current!.id);
+
+  PresetSection? get currentSection {
+    final position = currentSectionIndex;
+    return position == null ? null : sections.elementAtOrNull(position);
+  }
+
+  int? get _requestedSectionIndex =>
+      queuedSectionIndex ?? (repeatCurrentSection ? currentSectionIndex : null);
+
+  Preset? get _automaticNextSong {
+    if (current?.autoAdvanceNextSong != true) return null;
+    final list = songs;
+    final position = list.indexWhere((song) => song.id == current?.id);
+    return position < 0 ? null : list.elementAtOrNull(position + 1);
+  }
+
+  PresetSection? get nextSection {
+    final requested = _requestedSectionIndex;
+    if (requested != null) return sections.elementAtOrNull(requested);
+    final position = currentSectionIndex;
+    if (position == null) return null;
+    final next = sections.elementAtOrNull(position + 1);
+    if (next != null) return next;
+    final song = _automaticNextSong;
+    return song == null ? null : repository.sectionsFor(song.id).firstOrNull;
+  }
+
+  int get remainingBarsInSection {
+    final total = currentSection?.barCount ?? 0;
+    return total > currentSectionBar ? total - currentSectionBar : 0;
+  }
+
+  void _focusSection(int? position) {
+    currentSectionIndex = position;
+    currentSectionBar = 1;
+    queuedSectionIndex = null;
+    repeatCurrentSection = false;
+  }
+
+  void _resetSections() {
+    _lastSectionBarNumber = null;
+    _focusSection(null);
+  }
+
+  void tapSectionCard(int index) {
+    if (locked || index < 0 || index >= sections.length) return;
+    if (!playing) {
+      _focusSection(index);
+    } else if (index == currentSectionIndex) {
+      repeatCurrentSection = !repeatCurrentSection;
+      queuedSectionIndex = null;
+    } else {
+      queuedSectionIndex = queuedSectionIndex == index ? null : index;
+      repeatCurrentSection = false;
+    }
+    notifyListeners();
+  }
+
+  void _onSectionDownbeat(int barNumber) {
+    if (_lastSectionBarNumber == barNumber) return;
+    final list = sections;
+    if (list.isEmpty) return;
+
+    // 미리 선택한 섹션도 본곡 첫 박에는 1마디에서 시작한다.
+    final first = _lastSectionBarNumber == null;
+    _lastSectionBarNumber = barNumber;
+    final position = currentSectionIndex;
+    final requested = _requestedSectionIndex;
+    if (requested != null && requested < list.length) {
+      _focusSection(requested);
+    } else if (position == null || position >= list.length) {
+      _focusSection(0);
+    } else if (first) {
+      _focusSection(position);
+    } else if (currentSectionBar < list[position].barCount) {
+      currentSectionBar++;
+    } else if (position + 1 < list.length) {
+      _focusSection(position + 1);
+    } else {
+      if (_automaticNextSong != null) {
+        move(1, automatic: true);
+      } else {
+        stop();
+      }
+      return;
+    }
+
+    // 점프한 섹션이 한 마디여도 이 박에서는 다음 목적지만 한 번 안내한다.
+    if (currentSectionBar == list[currentSectionIndex!].barCount &&
+        current!.sectionVoiceCue) {
+      final target = nextSection;
+      if (target != null) _triggerSectionCue(target);
+    }
+  }
+
+  void _triggerSectionCue(PresetSection target) {
+    try {
+      engine.triggerCue(sectionCueIndexFor(target.label));
+    } on StateError {
+      warning = '섹션 보이스 큐를 재생할 수 없습니다.';
+    }
+  }
+
   AudioEngineAdapter _newEngine() =>
       Platform.environment.containsKey('FLUTTER_TEST')
           ? SimulatedAudioEngineAdapter()
@@ -90,8 +201,17 @@ class PlayerController extends ChangeNotifier {
     _assetsReady = null;
     _sound = _voicePack = null;
     _buffer = settings.bufferSize;
-    _subscription = next.beatEvents.listen((event) {
-      if (!playing || !identical(engine, next)) return;
+  }
+
+  void _listenForBeats(int request) {
+    // 같은 엔진으로 다음 곡을 시작해도 이전 곡의 대기 중인 박은 전달하지 않는다.
+    unawaited(_subscription?.cancel());
+    _subscription = engine.beatEvents.listen((event) {
+      if (!playing || request != _generation) return;
+      if (performanceMode && !event.isCountIn && event.beatNumber == 1) {
+        _onSectionDownbeat(event.barNumber);
+        if (request != _generation) return;
+      }
       beat = event;
       flashing = settings.visualFlash;
       _pulse?.cancel();
@@ -103,6 +223,7 @@ class PlayerController extends ChangeNotifier {
       }
       notifyListeners();
     }, onError: (Object error) {
+      if (request != _generation) return;
       warning = '오디오 출력을 확인해 주세요.';
       stop();
     });
@@ -157,7 +278,6 @@ class PlayerController extends ChangeNotifier {
     final resume = playing || loading || _serviceActive;
     _resetPlayback();
     if (rebuildEngine) {
-      unawaited(_subscription?.cancel());
       engine.dispose();
       _connect(_newEngine());
     }
@@ -175,11 +295,48 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void move(int delta) {
+  void move(int delta, {bool automatic = false}) {
     final list = songs;
     final to = index + delta;
-    if (locked || to < 0 || to >= list.length) return;
+    if ((locked && !automatic) || to < 0 || to >= list.length) return;
     refresh(list[to]);
+  }
+
+  void saveSections(
+    String presetId,
+    List<PresetSection> nextSections, {
+    bool? sectionVoiceCue,
+    bool? autoAdvanceNextSong,
+  }) {
+    final preset = repository.getPreset(presetId);
+    if (preset == null) return;
+    final selected = performanceMode && current?.id == presetId;
+    final activeId = selected ? currentSection?.id : null;
+    final queued = queuedSectionIndex;
+    final queuedId = selected && queued != null
+        ? sections.elementAtOrNull(queued)?.id
+        : null;
+    final updated = preset.copyWith(
+      sectionVoiceCue: sectionVoiceCue,
+      autoAdvanceNextSong: autoAdvanceNextSong,
+      updatedAt: DateTime.now().millisecondsSinceEpoch,
+    );
+    repository.replaceSections(updated, nextSections);
+    if (selected) {
+      _stagePreset = updated;
+      // 순서가 바뀌어도 같은 섹션을 재생하고 예약한 섹션을 유지한다.
+      final position = nextSections.indexWhere((s) => s.id == activeId);
+      if (position < 0) {
+        _resetSections();
+      } else {
+        currentSectionIndex = position;
+        final count = nextSections[position].barCount;
+        if (currentSectionBar > count) currentSectionBar = count;
+        final target = nextSections.indexWhere((s) => s.id == queuedId);
+        queuedSectionIndex = target < 0 ? null : target;
+      }
+    }
+    notifyListeners();
   }
 
   void toggleLock() {
@@ -389,8 +546,18 @@ class PlayerController extends ChangeNotifier {
           AudioAssetLoader.loadAllPads(target, isCurrent: active),
         if (clicks)
           AudioAssetLoader.loadClickSound(target, song.sound, isCurrent: active),
-        if (voices)
-          AudioAssetLoader.loadVoicePack(target, song.voicePack, isCurrent: active),
+        if (voices) ...[
+          AudioAssetLoader.loadVoicePack(
+            target,
+            song.voicePack,
+            isCurrent: active,
+          ),
+          AudioAssetLoader.loadSectionCues(
+            target,
+            song.voicePack,
+            isCurrent: active,
+          ),
+        ],
       ]);
     }
 
@@ -432,6 +599,7 @@ class PlayerController extends ChangeNotifier {
         }
       }
       if (request != _generation) return;
+      _listenForBeats(request);
       engine.start();
       _syncService(current ?? song);
     } on StateError {
@@ -453,6 +621,7 @@ class PlayerController extends ChangeNotifier {
     engine.clearIntro();
     loading = flashing = false;
     beat = null;
+    _resetSections();
   }
 
   void stop() {

@@ -57,6 +57,22 @@ abstract final class AudioAssetLoader {
     }
   }
 
+  static Future<void> loadSectionCues(
+    AudioEngineAdapter engine,
+    String voicePackId, {
+    bool Function()? isCurrent,
+  }) async {
+    final pack = normalizeVoicePack(voicePackId);
+    for (final (index, type) in sectionTypes.indexed) {
+      if (isCurrent != null && !isCurrent()) return;
+      await _load(
+        'section_$pack/${type.cueFile}.wav',
+        (pcm) => engine.loadCuePcm(index, pcm),
+        isCurrent,
+      );
+    }
+  }
+
   static Future<void> _load(
     String path,
     void Function(Float32List) upload,

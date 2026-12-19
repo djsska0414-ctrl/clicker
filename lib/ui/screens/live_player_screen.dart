@@ -8,6 +8,7 @@ import '../../data/models.dart';
 import '../../theme/stage_theme.dart';
 import '../widgets/meter_subdivision_sheet.dart';
 import 'preset_editor_screen.dart';
+import 'section_editor_screen.dart';
 import 'setlist_manager_screen.dart';
 import 'settings_screen.dart';
 
@@ -193,6 +194,23 @@ class LivePlayerScreen extends StatelessWidget {
     if (context.mounted && changed != null) controller.setMeter(changed);
   }
 
+  Future<void> _editSections(BuildContext context, Preset song) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => SectionEditorScreen(
+          preset: song,
+          repository: controller.repository,
+          onSaved: (sections, voiceCue, autoAdvance) => controller.saveSections(
+            song.id,
+            sections,
+            sectionVoiceCue: voiceCue,
+            autoAdvanceNextSong: autoAdvance,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
@@ -226,6 +244,8 @@ class LivePlayerScreen extends StatelessWidget {
                                     const Text('셋리스트에서 곡을 추가해 주세요.')
                                   else ...[
                                     _opening(context, song),
+                                    if (controller.performanceMode)
+                                      _sectionTimeline(context, song),
                                     _beats(song),
                                     _tempo(song, size.maxHeight),
                                     _adjustments(song),
@@ -259,17 +279,33 @@ class LivePlayerScreen extends StatelessWidget {
 
   Widget _header(BuildContext context, Preset? song) {
     final locked = controller.locked;
+    final performance = controller.performanceMode;
+    final compact = MediaQuery.sizeOf(context).width < 420;
+    final iconStyle = IconButton.styleFrom(
+      minimumSize: Size.zero,
+      fixedSize: Size(compact ? 40 : 48, 48),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    final lockLabel = locked ? '잠금 해제' : '잠금';
     return Column(
       children: [
         Row(
           children: [
-            Expanded(
+            SizedBox(
+              width: compact ? 108 : 136,
               child: SegmentedButton<bool>(
                 segments: const [
-                  ButtonSegment(value: false, label: Text('기본')),
-                  ButtonSegment(value: true, label: Text('공연 모드')),
+                  ButtonSegment(
+                    value: false,
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text('기본')),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    label: FittedBox(fit: BoxFit.scaleDown, child: Text('공연 모드')),
+                  ),
                 ],
-                selected: {controller.performanceMode},
+                selected: {performance},
                 showSelectedIcon: false,
                 expandedInsets: EdgeInsets.zero,
                 style: SegmentedButton.styleFrom(
@@ -277,8 +313,8 @@ class LivePlayerScreen extends StatelessWidget {
                   foregroundColor: StageTheme.mutedText,
                   selectedBackgroundColor: StageTheme.accentWhite,
                   selectedForegroundColor: StageTheme.background,
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  textStyle: _label,
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  textStyle: _label.copyWith(fontSize: 13),
                   shape: const RoundedRectangleBorder(borderRadius: _corners),
                 ),
                 onSelectionChanged: locked
@@ -286,29 +322,59 @@ class LivePlayerScreen extends StatelessWidget {
                     : (modes) => controller.setPerformanceMode(modes.single),
               ),
             ),
-            const SizedBox(width: 6),
-            TextButton.icon(
-              style: TextButton.styleFrom(
-                foregroundColor: locked ? StageTheme.signalRed : StageTheme.text,
-                backgroundColor: locked ? StageTheme.signalRed.withAlpha(24) : null,
-                textStyle: _label,
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+            if (performance) ...[
+              const SizedBox(width: 6),
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(child: _songChip(context, song)),
+                    if (song != null)
+                      IconButton(
+                        tooltip: '프리셋 편집',
+                        style: iconStyle,
+                        icon: const Icon(Icons.edit_outlined, size: 21),
+                        onPressed: locked
+                            ? null
+                            : () => _open(
+                                context,
+                                PresetEditorScreen(
+                                  preset: song,
+                                  repository: controller.repository,
+                                  engine: controller.engine,
+                                ),
+                              ),
+                      ),
+                  ],
+                ),
               ),
+            ] else
+              const Spacer(),
+            IconButton(
+              tooltip: lockLabel,
+              style: iconStyle,
+              color: locked ? StageTheme.signalRed : StageTheme.text,
               onPressed: controller.toggleLock,
-              icon: Icon(locked ? Icons.lock : Icons.lock_open),
-              label: Text(locked ? '잠금 해제' : '잠금'),
+              icon: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(locked ? Icons.lock : Icons.lock_open, size: 20),
+                    Text(lockLabel, style: _label.copyWith(fontSize: 10)),
+                  ],
+                ),
+              ),
             ),
             IconButton(
               tooltip: '설정',
+              style: iconStyle,
               icon: const Icon(Icons.settings_outlined),
               onPressed: locked ? null : () => _openSettings(context),
             ),
           ],
         ),
-        const SizedBox(height: 6),
-        if (controller.performanceMode)
-          _songHeader(context, song)
-        else
+        if (!performance) ...[
+          const SizedBox(height: 6),
           Row(
             children: [
               Expanded(
@@ -328,81 +394,43 @@ class LivePlayerScreen extends StatelessWidget {
               ),
             ],
           ),
+        ],
       ],
     );
   }
 
-  Widget _songHeader(BuildContext context, Preset? song) {
-    final locked = controller.locked;
-    final list = song == null
-        ? null
-        : controller.repository.getSetlist(song.setlistId);
-    return Row(
-      children: [
-        Expanded(
-          child: Tooltip(
-            message: '셋리스트 관리',
-            child: Material(
-              color: _glass,
-              shape: _glassShape,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: locked ? null : () => _openSetlist(context),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              list?.name ?? '셋리스트',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _label.copyWith(
-                                color: StageTheme.mutedText,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              song?.title ?? '곡 선택',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _label.copyWith(
-                                color: StageTheme.text,
-                                fontSize: 19,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Icon(Icons.expand_more_rounded, color: StageTheme.mutedText),
-                    ],
+  Widget _songChip(BuildContext context, Preset? song) => Tooltip(
+    message: '셋리스트 관리',
+    child: Material(
+      color: _glass,
+      shape: _glassShape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: controller.locked ? null : () => _openSetlist(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: SizedBox(
+            height: 40,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    song?.title ?? '곡 선택',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _label.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
                   ),
                 ),
-              ),
+                const SizedBox(width: 4),
+                const Text('▾', style: TextStyle(color: StageTheme.mutedText)),
+              ],
             ),
           ),
         ),
-        IconButton(
-          tooltip: '프리셋 편집',
-          icon: const Icon(Icons.edit_outlined),
-          onPressed: locked || song == null ? null : () => _open(
-            context,
-            PresetEditorScreen(
-              preset: song,
-              repository: controller.repository,
-              engine: controller.engine,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+      ),
+    ),
+  );
 
   Widget _badge(String text, Color color) => DecoratedBox(
     decoration: BoxDecoration(
@@ -593,6 +621,172 @@ class LivePlayerScreen extends StatelessWidget {
           },
         ),
       );
+
+  Widget _sectionTimeline(BuildContext context, Preset song) {
+    final sections = controller.sections;
+    final index = controller.currentSectionIndex;
+    final playing = controller.playing && !controller.engine.isCountingIn;
+    final requested = controller.queuedSectionIndex != null ||
+        controller.repeatCurrentSection;
+    // 첫 박부터 지금 연주하는 마디를 포함해 다음 전환까지 센다.
+    final remaining = requested ? 1 : controller.remainingBarsInSection + 1;
+    final String preview;
+    if (sections.isEmpty) {
+      preview = '섹션 타임라인을 설정해 보세요';
+    } else if (!playing || index == null) {
+      final start = sections[controller.queuedSectionIndex ?? index ?? 0];
+      preview = '시작: ${start.label} · ${start.barCount}마디';
+    } else {
+      final next = controller.nextSection;
+      final nextSong = next == null && song.autoAdvanceNextSong
+          ? controller.songs.elementAtOrNull(controller.index + 1)
+          : null;
+      final target = next?.label ?? nextSong?.title;
+      preview = target == null
+          ? '곡 종료까지 ${remaining}마디 남음'
+          : '다음: $target · ${remaining}마디 남음';
+    }
+    final lastBar = playing && index != null && remaining == 1;
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                preview,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _label.copyWith(
+                  fontSize: 14,
+                  fontWeight: lastBar ? FontWeight.w800 : FontWeight.w600,
+                  color: lastBar
+                      ? StageTheme.signalRed
+                      : sections.isEmpty ? StageTheme.mutedText : StageTheme.text,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            TextButton(
+              onPressed: controller.locked ? null : () => _editSections(context, song),
+              child: Text(sections.isEmpty ? '+ 섹션 추가' : '섹션 편집'),
+            ),
+          ],
+        ),
+        if (sections.isNotEmpty)
+          _SectionRail(
+            key: ValueKey(song.id),
+            currentIndex: index,
+            itemCount: sections.length,
+            itemBuilder: (_, i) => _sectionCard(sections[i], i, playing),
+          ),
+      ],
+    );
+  }
+
+  Widget _sectionCard(PresetSection section, int index, bool playing) {
+    final current = controller.currentSectionIndex == index;
+    final active = current && playing;
+    final queued = controller.queuedSectionIndex == index;
+    final repeating = current && controller.repeatCurrentSection;
+    final color = queued ? StageTheme.accentWhite : StageTheme.signalRed;
+    final bars = active
+        ? '${controller.currentSectionBar} / ${section.barCount} 마디'
+        : '${section.barCount}마디';
+    final content = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Row(
+          children: [
+            Icon(
+              Icons.circle,
+              size: 10,
+              color: Color(sectionColorFor(section.label)),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                section.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _label.copyWith(
+                  fontSize: 17,
+                  height: 1.15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+        Text(
+          bars,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _label.copyWith(
+            fontSize: 14,
+            height: 1.15,
+            color: current ? StageTheme.text : StageTheme.mutedText,
+          ),
+        ),
+        if (queued || repeating)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              queued ? '다음 마디 이동' : '1회 반복',
+              style: _label.copyWith(
+                fontSize: 11,
+                height: 1.1,
+                color: StageTheme.background,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+      ],
+    );
+
+    return Semantics(
+      button: true,
+      selected: current,
+      enabled: !controller.locked,
+      child: Material(
+        color: current ? StageTheme.signalRed.withAlpha(28) : _glass,
+        shape: _glassShape.copyWith(
+          side: current || queued ? BorderSide(color: color, width: 2) : _hairline,
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: controller.locked
+              ? null
+              : () async {
+                  controller.tapSectionCard(index);
+                  await HapticFeedback.selectionClick();
+                },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: content),
+                if (active)
+                  LinearProgressIndicator(
+                    value: controller.currentSectionBar / section.barCount,
+                    color: StageTheme.signalRed,
+                    backgroundColor: StageTheme.border,
+                    borderRadius: BorderRadius.circular(2),
+                    minHeight: 4,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _beats(Preset song) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 10),
@@ -899,6 +1093,75 @@ class LivePlayerScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SectionRail extends StatefulWidget {
+  const _SectionRail({
+    super.key,
+    required this.currentIndex,
+    required this.itemCount,
+    required this.itemBuilder,
+  });
+
+  final int? currentIndex;
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+
+  @override
+  State<_SectionRail> createState() => _SectionRailState();
+}
+
+class _SectionRailState extends State<_SectionRail> {
+  static const _width = 132.0;
+  static const _gap = 8.0;
+  final _scroll = ScrollController();
+
+  @override
+  void didUpdateWidget(_SectionRail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 섹션이 바뀔 때만 따라가 연주자가 다른 카드를 살펴볼 수 있게 한다.
+    final index = widget.currentIndex;
+    if (index == null || index == oldWidget.currentIndex) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      final left = index * (_width + _gap);
+      if (left >= position.pixels &&
+          left + _width <= position.pixels + position.viewportDimension) {
+        return;
+      }
+      _scroll.animateTo(
+        left.clamp(0.0, position.maxScrollExtent).toDouble(),
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 78,
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.1,
+      child: ListView.separated(
+        controller: _scroll,
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.zero,
+        itemCount: widget.itemCount,
+        separatorBuilder: (_, _) => const SizedBox(width: _gap),
+        itemBuilder: (context, index) => SizedBox(
+          width: _width,
+          child: widget.itemBuilder(context, index),
+        ),
+      ),
+    ),
+  );
 }
 
 class _TempoDial extends StatefulWidget {

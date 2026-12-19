@@ -18,6 +18,7 @@ abstract interface class ClickerRepository {
   PresetSection? getSection(String id);
   void saveSection(PresetSection value);
   void deleteSection(String id);
+  void replaceSections(Preset preset, List<PresetSection> sections);
 
   List<IntroAsset> get introAssets;
   IntroAsset? getIntroAsset(String id);
@@ -186,15 +187,41 @@ final class InMemoryClickerRepository implements ClickerRepository {
     _data.sections.values.where((s) => s.presetId == presetId), (s) => s.sortOrder);
   @override
   PresetSection? getSection(String id) => _data.sections[id];
-  @override
-  void saveSection(PresetSection value) {
+
+  void _checkSection(PresetSection value) {
     _checkRow(value.id,value.name,value.sortOrder);
     _checkRhythm(value.bpm,value.numerator,value.denominator,value.subdivision);
     _require(_data.presets.containsKey(value.presetId) && value.bars > 0, '구간의 곡 또는 마디 수가 잘못되었습니다.');
+  }
+
+  @override
+  void saveSection(PresetSection value) {
+    _checkSection(value);
     _data.sections[value.id] = value;
   }
+
   @override
   void deleteSection(String id) => _data.sections.remove(id);
+
+  @override
+  void replaceSections(Preset preset, List<PresetSection> sections) {
+    // 기존 목록을 지우기 전에 모든 섹션과 다른 곡의 식별자 충돌을 검사한다.
+    final replacements = <String, PresetSection>{};
+    for (final (order, section) in sections.indexed) {
+      final value = section.copyWith(presetId: preset.id, sectionOrder: order);
+      _checkSection(value);
+      final existing = getSection(value.id);
+      _require(
+        !replacements.containsKey(value.id) &&
+            (existing == null || existing.presetId == preset.id),
+        '섹션 식별자가 중복되었습니다.',
+      );
+      replacements[value.id] = value;
+    }
+    savePreset(preset);
+    _data.sections.removeWhere((_, section) => section.presetId == preset.id);
+    _data.sections.addAll(replacements);
+  }
 
   @override
   List<IntroAsset> get introAssets => List.unmodifiable(_data.assets.values);

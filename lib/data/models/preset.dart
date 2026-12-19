@@ -29,6 +29,8 @@ final class Preset {
     this.countInBars = 1,
     String voicePack = 'en_male',
     this.countInWithClick = true,
+    this.sectionVoiceCue = true,
+    this.autoAdvanceNextSong = false,
     this.voiceVolume = .9,
     this.introVolume = 1,
     this.createdAt = 0,
@@ -66,6 +68,8 @@ final class Preset {
   final int countInBars;
   final String voicePack;
   final bool countInWithClick;
+  final bool sectionVoiceCue;
+  final bool autoAdvanceNextSong;
   final double voiceVolume;
   final double introVolume;
   final int createdAt;
@@ -106,6 +110,8 @@ final class Preset {
     'count_in_bars': countInBars,
     'voice_pack': voicePack,
     'count_in_with_click': countInWithClick ? 1 : 0,
+    'section_voice_cue': sectionVoiceCue ? 1 : 0,
+    'auto_advance_next_song': autoAdvanceNextSong ? 1 : 0,
     'voice_volume': voiceVolume,
     'intro_volume': introVolume,
     'created_at': createdAt,
@@ -118,6 +124,8 @@ final class Preset {
     'equal_power': equalPower,
     'pad_enabled': padEnabled,
     'count_in_with_click': countInWithClick,
+    'section_voice_cue': sectionVoiceCue,
+    'auto_advance_next_song': autoAdvanceNextSong,
   };
 
   factory Preset.fromMap(RowMap row) => Preset(
@@ -146,6 +154,8 @@ final class Preset {
     countInBars: row['count_in_bars'] as int,
     voicePack: normalizeVoicePack(row['voice_pack']),
     countInWithClick: readFlag(row['count_in_with_click']),
+    sectionVoiceCue: readFlag(row['section_voice_cue'] ?? true),
+    autoAdvanceNextSong: readFlag(row['auto_advance_next_song'] ?? false),
     voiceVolume: (row['voice_volume'] as num).toDouble(),
     introVolume: (row['intro_volume'] as num).toDouble(),
     createdAt: row['created_at'] as int,
@@ -181,6 +191,8 @@ final class Preset {
     int? countInBars,
     String? voicePack,
     bool? countInWithClick,
+    bool? sectionVoiceCue,
+    bool? autoAdvanceNextSong,
     double? voiceVolume,
     double? introVolume,
     int? createdAt,
@@ -215,6 +227,8 @@ final class Preset {
     countInBars: countInBars ?? this.countInBars,
     voicePack: voicePack ?? this.voicePack,
     countInWithClick: countInWithClick ?? this.countInWithClick,
+    sectionVoiceCue: sectionVoiceCue ?? this.sectionVoiceCue,
+    autoAdvanceNextSong: autoAdvanceNextSong ?? this.autoAdvanceNextSong,
     voiceVolume: voiceVolume ?? this.voiceVolume,
     introVolume: introVolume ?? this.introVolume,
     createdAt: createdAt ?? this.createdAt,

@@ -10,7 +10,7 @@ import '../../data/repositories/clicker_repository.dart';
 import '../../domain/tap_tempo_calculator.dart';
 import '../../theme/stage_theme.dart';
 import '../widgets/meter_subdivision_sheet.dart';
-
+import 'section_editor_screen.dart';
 
 class PresetEditorScreen extends StatefulWidget {
   const PresetEditorScreen({super.key,required this.preset, required this.repository,required this.engine});
@@ -23,7 +23,7 @@ class PresetEditorScreen extends StatefulWidget {
 
 class _PresetEditorScreenState extends State<PresetEditorScreen> {
   late Preset draft = widget.preset;
-  late final isNew = widget.repository.getPreset(draft.id)==null;
+  bool get isNew => widget.repository.getPreset(draft.id) == null;
   late IntroAsset? asset = draft.hasIntro ? widget.repository.getIntroAsset(draft.introAssetId!) : null;
   late final title = TextEditingController(text:draft.title);
   late final bpm = TextEditingController(text:draft.bpm.toStringAsFixed(1));
@@ -319,6 +319,51 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
       _picker('클릭 음색', sounds, draft.sound,
           (v) => update(draft.copyWith(sound: v))),
     ]);
+  }
+
+  Future<void> _editSections() async {
+    if (!form.currentState!.validate()) return;
+    stopPreview();
+    final preset = draft.copyWith(
+      title: title.text.trim(),
+      bpm: TapTempoCalculator.normalizeBpm(typedBpm!),
+    );
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SectionEditorScreen(
+          preset: preset,
+          repository: widget.repository,
+        ),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    final updated = widget.repository.getPreset(draft.id);
+    if (updated == null) return;
+    update(draft.copyWith(
+      sectionVoiceCue: updated.sectionVoiceCue,
+      autoAdvanceNextSong: updated.autoAdvanceNextSong,
+      createdAt: updated.createdAt,
+    ));
+  }
+
+  Widget _timeline() {
+    final sections = widget.repository.sectionsFor(draft.id);
+    final bars = sections.fold<int>(0, (sum, section) => sum + section.bars);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: const Icon(Icons.timeline_rounded, color: StageTheme.signalRed),
+        title: Text(
+          '섹션 타임라인',
+          style: _value.copyWith(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+        subtitle: Text('현재 ${sections.length}개 섹션 · 총 ${bars}마디', style: _label),
+        trailing: const Icon(Icons.chevron_right, color: StageTheme.mutedText),
+        onTap: busy ? null : _editSections,
+      ),
+    );
   }
 
   Widget _suggestion(double? detected) {
@@ -667,6 +712,8 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _songInfo(),
+                      const SizedBox(height: 16),
+                      _timeline(),
                       const SizedBox(height: 16),
                       _intro(attached),
                       const SizedBox(height: 16),

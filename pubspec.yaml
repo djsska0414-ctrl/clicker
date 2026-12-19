@@ -24,6 +24,8 @@ flutter:
     - assets/audio/pads/
     - assets/audio/voice_en_male/
     - assets/audio/voice_en_female/
+    - assets/audio/section_en_male/
+    - assets/audio/section_en_female/
   fonts:
     - family: Pretendard
       fonts:

@@ -108,6 +108,10 @@ class PersistentClickerRepository implements ClickerRepository {
   void deleteSection(String id) => _commit(() => _memory.deleteSection(id));
 
   @override
+  void replaceSections(Preset preset, List<PresetSection> sections) =>
+      _commit(() => _memory.replaceSections(preset, sections));
+
+  @override
   List<IntroAsset> get introAssets => _memory.introAssets;
 
   @override

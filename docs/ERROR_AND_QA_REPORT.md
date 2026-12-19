@@ -1,7 +1,7 @@
 # Clicker 프로젝트 QA 검증 및 에러 리포트
 
 - **작성 일시**: 2026-12-18
-- **버전**: `v1.0.0` (정식 ver1 릴리스 — 영구 DB 저장 + 빈 초기 프리셋 + 앱 이름 `CLICKER` + 시안 E `BPM` 아이콘 적용)
+- **버전**: `v2.0.0` (마디 수 기반 5종 섹션 타임라인 + 영어 섹션 보이스 큐 + 예약 점프/반복 + 콤팩트 헤더·대형 섹션 카드)
 - **기준 기획서**: [개발요구문서 v1.3 (Google Docs)](https://docs.google.com/document/d/1K8z3d40AaZ2i9990e7SUkpb7kvw0j4ZUSYSMt0QIDV4/edit?tab=t.0) / [SPEC_DB_AND_AUDIO_ENGINE.md](./SPEC_DB_AND_AUDIO_ENGINE.md)
 - **검증 환경**: Windows 11 (x86_64), WinLibs GCC 16.2.0 + CMake + Ninja, Flutter/Dart SDK
 
@@ -14,9 +14,9 @@
 | **C++17 엔진 빌드** | `cmake --build native/audio_engine/build` | ✅ **통과** | `clicker_audio_engine.dll`, `libclicker_audio_engine_static.a`, `clicker_engine_tests.exe` 경고/에러 0건 |
 | **C++17 오디오 QA 스위트** | `clicker_engine_tests.exe` (7개 항목) | ✅ **7/7 통과** | Zero-Drift 0.000ms, 지터 σ 0.0093ms, 클리핑 0건, 128 BPM 추정 오차 0.000 BPM |
 | **Flutter 정적 분석** | `flutter analyze` | ✅ **0 issues** | 컴파일 에러 0건, 경고 0건, info 0건 (`No issues found!`) |
-| **Flutter 단위 테스트** | `flutter test` (DB + 영구저장 + 탭 템포) | ✅ **12/12 통과** | 모델/CRUD/CASCADE(5건) + 영구 DB 저장·재로딩·빈 초기 상태(3건) + IQR 탭 템포(4건) |
-| **Flutter 위젯 테스트** | `test/live_player_widget_test.dart` | ✅ **14/14 통과** | 기본/공연 모드 전환, 공연 모드 저장, 4단 LED 강세 탭, BPM 드래그 다이얼, 카운트인 토글, 박자 설정 단일 버튼 등 |
-| **Android APK 실기기 빌드** | `flutter build apk --release` | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (63.7MB, 앱 이름 `CLICKER`, 시안 E 아이콘, 영구 DB, 60개 WAV, Oboe/C++17, Foreground Service 포함) |
+| **Flutter 단위 테스트** | `flutter test` (DB + 영구저장 + 탭 템포 + 섹션 타임라인) | ✅ **17/17 통과** | 모델/CRUD(5건) + 영구 DB(3건) + IQR 탭 템포(4건) + 섹션 타임라인 진행·점프·반복·보이스 큐·자동 전환(5건) |
+| **Flutter 위젯 테스트** | `test/live_player_widget_test.dart` | ✅ **14/14 통과** | 콤팩트 헤더, 기본/공연 모드, 공연 모드 저장, 4단 LED, BPM 다이얼, 카운트인, 박자 설정 등 |
+| **Android APK 실기기 빌드** | `flutter build apk --release` | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (64.5MB, 70개 오프라인 WAV 에셋 + C++17 큐 믹싱 + Oboe + Foreground Service 포함) |
 
 ---
 
@@ -50,6 +50,12 @@
 
 ## 4. 버전 관리 이력
 
+- **`v2.0.0` (섹션 타임라인 릴리스)**:
+  - 마디 수 기반 5종 콘티 섹션(`인트로`, `벌스`, `코러스`, `브릿지`, `섹션`) 편집기(`SectionEditorScreen`) 및 영구 저장 연동
+  - 상단 1줄 콤팩트 헤더(공연 모드 옆 작은 곡 칩) + 78dp+ 대형 터치 섹션 카드 + `섹션 편집` 즉시 진입
+  - 연주 중 섹션 카드 탭으로 `다음 마디 이동` / `1회 반복` 예약, 마지막 섹션 자동 정지 + `다음 곡으로 자동 이어가기` 토글
+  - 오프라인 영어 섹션 보이스 큐 WAV 10개(`Intro`/`Verse`/`Chorus`/`Bridge`/`Section` × 남/여) 및 C++17 Lock-free 큐 믹싱(`load_cue_pcm`/`trigger_cue`)
+  - `flutter analyze` 0 issues, `flutter test` 31/31 통과, C++17 QA 7/7 통과, `app-release.apk` (64.5MB) 빌드 완료
 - **`v1.0.0` (정식 ver1)**:
   - 영구 로컬 저장소(`PersistentClickerRepository` + Android `getAppDataDir`) 적용으로 앱 종료·재실행 후에도 셋리스트·프리셋·글로벌 설정·기본 모드 마지막 상태 100% 영속화
   - 프로덕션 앱 최초 실행 시 기본 샘플 프리셋 제거(깨끗한 빈 상태로 시작)

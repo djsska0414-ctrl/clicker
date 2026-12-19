@@ -155,6 +155,17 @@ int32_t clicker_engine_load_voice_pcm(ClickerEngineHandle h, int32_t beat,
     return guarded([&] { return h->engine.loadShot(true, beat - 1, pcm, frames); });
 }
 
+int32_t clicker_engine_load_cue_pcm(ClickerEngineHandle* handle, int32_t slot,
+                                    const float* mono, int32_t frames) {
+    if (!handle || !*handle) return CLICKER_INVALID_ARGUMENT;
+    return guarded([&] { return (*handle)->engine.loadCuePcm(slot, mono, frames); });
+}
+
+int32_t clicker_engine_trigger_cue(ClickerEngineHandle* handle, int32_t slot) {
+    if (!handle || !*handle) return CLICKER_INVALID_ARGUMENT;
+    return (*handle)->engine.triggerCue(slot);
+}
+
 int32_t clicker_engine_poll_beat_events(ClickerEngineHandle h, ClickerBeatEvent* events, int32_t capacity) {
     if (!h || capacity < 0 || (capacity && !events)) return CLICKER_INVALID_ARGUMENT;
     return h->engine.poll(events, capacity);

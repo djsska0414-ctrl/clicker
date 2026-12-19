@@ -37,6 +37,8 @@ public:
                       double fadeStart, double duration, double entry, double offset, bool equalPower);
     int32_t clearIntro() noexcept;
     int32_t loadShot(bool voice, int32_t slot, const float* samples, int32_t frames);
+    int32_t loadCuePcm(int32_t slot, const float* mono, int32_t frames);
+    int32_t triggerCue(int32_t slot) noexcept;
     int32_t loadPadPcm(int32_t key, const float* mono, int32_t frames);
     int32_t setPadSustainBeats(int32_t beats) noexcept;
     int32_t poll(ClickerBeatEvent* events, int32_t capacity) noexcept;
@@ -80,9 +82,11 @@ private:
     Settings requested_{};
     static constexpr int maxCommands = 128;
     SpscQueue<Settings, maxCommands> changes_;
+    SpscQueue<int32_t, maxCommands> cueTriggers_;
     SpscQueue<ClickerBeatEvent, 4096> events_;
     std::array<Buffer, 4> clicks_;
     std::array<Buffer, 16> voices_;
+    std::array<Buffer, 5> cues_;
     std::array<Pad, 12> pads_;
     Intro intro_;
 

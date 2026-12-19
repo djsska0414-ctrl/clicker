@@ -195,6 +195,23 @@ int32_t AudioEngine::loadShot(bool voice, int32_t slot, const float* pcm, int32_
     return CLICKER_OK;
 }
 
+int32_t AudioEngine::loadCuePcm(int32_t slot, const float* mono, int32_t frames) {
+    if (slot < 0 || slot >= static_cast<int32_t>(cues_.size()) || !mono ||
+        frames <= 0 || frames > 10 * rate_) return CLICKER_INVALID_ARGUMENT;
+    finishPreview();
+    if (running_) return CLICKER_INVALID_STATE;
+    if (!validPcm(mono, frames)) return CLICKER_INVALID_ARGUMENT;
+    Buffer copy(mono, mono + frames);
+    cues_[slot].swap(copy);
+    return CLICKER_OK;
+}
+
+int32_t AudioEngine::triggerCue(int32_t slot) noexcept {
+    if (slot < 0 || slot >= static_cast<int32_t>(cues_.size())) return CLICKER_INVALID_ARGUMENT;
+    if (!running_ || previewFinished() || cues_[slot].empty()) return CLICKER_INVALID_STATE;
+    return cueTriggers_.push(slot) ? CLICKER_OK : CLICKER_QUEUE_FULL;
+}
+
 double AudioEngine::Pad::level(float volume) const noexcept {
     const double gain = 1.55 * volume;
     // 내장 합성음은 루프 파형과 기울기를 보존하도록 높은 이득만 부드럽게 제한한다.
@@ -260,6 +277,7 @@ int32_t AudioEngine::start(bool preview) {
         stop();
     }
     changes_.reset();
+    cueTriggers_.reset();
     events_.reset();
     current_ = requested_;
     previewDone_.store(false, std::memory_order_release);
@@ -341,6 +359,10 @@ void AudioEngine::applyChanges() noexcept {
         }
         current_ = update;
     }
+    // 새 음성 볼륨을 반영한 뒤 박자와 무관하게 이번 버퍼의 첫 프레임부터 재생한다.
+    int32_t slot;
+    for (int i = 0; i < maxCommands && cueTriggers_.pop(slot); ++i)
+        trigger(cues_[slot], &Settings::voice);
 }
 
 void AudioEngine::trigger(const Buffer& buffer, float Settings::*volume) noexcept {
