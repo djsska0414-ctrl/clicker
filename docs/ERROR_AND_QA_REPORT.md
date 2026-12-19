@@ -1,7 +1,7 @@
 # Clicker 프로젝트 QA 검증 및 에러 리포트
 
 - **작성 일시**: 2026-12-18
-- **버전**: `v2.0.0` (마디 수 기반 5종 섹션 타임라인 + 영어 섹션 보이스 큐 + 예약 점프/반복 + 콤팩트 헤더·대형 섹션 카드)
+- **버전**: `v2.0.1` (기동 크래시·무한정지 핫픽스 + 영구 DB 예외 보호 + 버전 코드 상향 `2.0.1+2`)
 - **기준 기획서**: [개발요구문서 v1.3 (Google Docs)](https://docs.google.com/document/d/1K8z3d40AaZ2i9990e7SUkpb7kvw0j4ZUSYSMt0QIDV4/edit?tab=t.0) / [SPEC_DB_AND_AUDIO_ENGINE.md](./SPEC_DB_AND_AUDIO_ENGINE.md)
 - **검증 환경**: Windows 11 (x86_64), WinLibs GCC 16.2.0 + CMake + Ninja, Flutter/Dart SDK
 
@@ -45,11 +45,15 @@
 | **ERR-03** | Low | Flutter 정적 분석 | `lib/audio/player_controller.dart:4:8`에 불필요한 `import 'dart:typed_data';` (`unnecessary_import` info 1건) | ✅ **해결됨** | `codex-dev` 위임으로 불필요한 import 제거 후 `flutter analyze` 0 issues 확인 (`v0.1.1`) |
 | **ERR-04** | Medium | Flutter UI 테스트 | `test/live_player_widget_test.dart` 작성 위임 중 OpenAI Codex 계정 사용량 한도 도달(`Exit Code 1`) | ✅ **해결됨** | 한도 리셋 후 `codex-dev` 위임으로 위젯 테스트 7개 작성 및 `flutter test` 17/17 전 항목 통과 확인 (`v0.1.1`) |
 | **ERR-05** | Info | Android 네이티브 QA | 로컬 PC Android SDK/NDK/JDK 미설치로 APK 빌드 미수행 | ✅ **해결됨** | OpenJDK 17 + Android CLI + SDK 36 + NDK 27.2 + CMake 3.22.1 구축 후 `flutter build apk --release` (57.6MB) 성공 (`v0.3.0`) |
+| **ERR-06** | Critical | Android 앱 기동 | `runApp()` 전 `await getAppDataDir` 데드락/예외 및 `PersistentClickerRepository._restore()`/`_commit()` 무보호로 일부 기기에서 앱 미실행 | ✅ **해결됨** | 동기 `runApp(_Bootstrapper)` 즉시 기동 + 1.2s 타임아웃 폴백 + `_restore()`/`.bak` 복구·`_commit()` `try-catch` 보호 + `version: 2.0.1+2` 상향 (`v2.0.1`, 41/41 테스트 통과) |
 
 ---
 
 ## 4. 버전 관리 이력
 
+- **`v2.0.1` (긴급 핫픽스)**:
+  - `ERR-06` 해결: `main()` 즉시 `runApp()` 부트스트랩 전환, `PersistentClickerRepository` 손상/구버전 JSON 안전 복구 및 쓰기 예외 보호, `pubspec.yaml` `2.0.1+2` 상향
+  - `flutter analyze` 0 issues, `flutter test` 41/41 통과, `app-release.apk` (64.5MB) 재빌드 완료
 - **`v2.0.0` (섹션 타임라인 릴리스)**:
   - 마디 수 기반 5종 콘티 섹션(`인트로`, `벌스`, `코러스`, `브릿지`, `섹션`) 편집기(`SectionEditorScreen`) 및 영구 저장 연동
   - 상단 1줄 콤팩트 헤더(공연 모드 옆 작은 곡 칩) + 78dp+ 대형 터치 섹션 카드 + `섹션 편집` 즉시 진입

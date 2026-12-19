@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:clicker/data/models.dart';
@@ -99,6 +100,36 @@ void main() {
     expect(repo.introAssets, isEmpty);
     expect(repo.settings, isNull);
     expect(repo.freePreset, isNull);
+  });
+
+  test('손상된 JSON을 백업하고 빈 상태에서 다시 저장할 수 있다', () {
+    final file = File.fromUri(dir.uri.resolve('clicker_store.json'));
+    const broken = '{"setlists":[';
+    file.writeAsStringSync(broken);
+
+    final repo = open();
+    expect(repo.setlists, isEmpty);
+    expect(repo.settings, isNull);
+    expect(File('${file.path}.bak').readAsStringSync(), broken);
+    repo.saveSetlist(list);
+    expect(open().setlists.single.toJson(), list.toJson());
+  });
+
+  test('구간 목록이 없는 구버전 JSON을 복원하고 새 구간을 저장할 수 있다', () {
+    final file = File.fromUri(dir.uri.resolve('clicker_store.json'));
+    file.writeAsStringSync(jsonEncode({
+      'setlists': [list],
+      'intro_assets': [intro],
+      'presets': [song],
+      'app_settings': settings,
+    }));
+
+    final repo = open();
+    expect(repo.getPreset(song.id)?.toJson(), song.toJson());
+    expect(repo.sectionsFor(song.id), isEmpty);
+    expect(repo.settings?.toJson(), settings.toJson());
+    repo.saveSection(section);
+    expect(open().sectionsFor(song.id).single.toJson(), section.toJson());
   });
 
   test('다시 열면 모든 모델과 기본 모드의 필드가 그대로 복원된다', () {

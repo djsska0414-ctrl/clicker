@@ -12,20 +12,52 @@ import 'domain/tap_tempo_calculator.dart';
 import 'theme/stage_theme.dart';
 import 'ui/screens/live_player_screen.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('com.clicker/background_playback');
-  String? dirPath;
-  try {
-    dirPath = await channel.invokeMethod<String>('getAppDataDir');
-  } catch (_) {
-    // 앱 내부 경로를 얻을 수 없으면 시스템 임시 경로를 사용한다.
+  runApp(const _Bootstrapper());
+}
+
+class _Bootstrapper extends StatefulWidget {
+  const _Bootstrapper();
+
+  @override
+  State<_Bootstrapper> createState() => _BootstrapperState();
+}
+
+class _BootstrapperState extends State<_Bootstrapper> {
+  ClickerRepository? _repository;
+
+  @override
+  void initState() {
+    super.initState();
+    _initialize();
   }
-  final storageDir = dirPath == null || dirPath.isEmpty
-      ? Directory.systemTemp
-      : Directory(dirPath);
-  final repo = PersistentClickerRepository(storageDir);
-  runApp(ClickerApp(repository: repo));
+
+  Future<void> _initialize() async {
+    const channel = MethodChannel('com.clicker/background_playback');
+    ClickerRepository? repo;
+    try {
+      final dirPath = await channel
+          .invokeMethod<String>('getAppDataDir')
+          .timeout(const Duration(milliseconds: 1200));
+      if (dirPath != null && dirPath.trim().isNotEmpty) {
+        repo = PersistentClickerRepository(Directory(dirPath));
+      }
+    } catch (_) {
+      // 경로 조회나 저장소 초기화에 실패하면 빈 메모리 저장소로 시작한다.
+    }
+    if (!mounted) return;
+    setState(() {
+      _repository = repo ?? InMemoryClickerRepository(seed: false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = _repository;
+    if (repo == null) return const ColoredBox(color: StageTheme.background);
+    return ClickerApp(repository: repo);
+  }
 }
 
 class ClickerApp extends StatefulWidget {

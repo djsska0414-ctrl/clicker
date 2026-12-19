@@ -7,52 +7,82 @@ import 'clicker_repository.dart';
 class PersistentClickerRepository implements ClickerRepository {
   PersistentClickerRepository(Directory storageDir)
     : _file = File.fromUri(storageDir.uri.resolve('clicker_store.json')) {
-    if (_file.existsSync()) _restore();
+    _restore();
   }
 
   final File _file;
-  final _memory = InMemoryClickerRepository(seed: false);
+  var _memory = InMemoryClickerRepository(seed: false);
   Preset? _freePreset;
 
   void _restore() {
-    final data = jsonDecode(_file.readAsStringSync()) as RowMap;
-    Iterable<RowMap> rows(String key) =>
-        (data[key] as List<Object?>).cast<RowMap>();
+    try {
+      if (!_file.existsSync()) return;
+      final data = jsonDecode(_file.readAsStringSync()) as RowMap;
 
-    // 프리셋의 참조 무결성을 검사하기 전에 셋리스트와 인트로를 복원한다.
-    for (final row in rows('setlists')) {
-      _memory.saveSetlist(Setlist.fromJson(row));
+      Iterable<RowMap> rows(String key) {
+        final value = data[key];
+        if (value is! List) return const [];
+        return value.whereType<RowMap>();
+      }
+
+      void restoreRow(Object? row, void Function(RowMap) save) {
+        if (row is! RowMap) return;
+        try {
+          save(row);
+        } catch (_) {
+          // 손상되었거나 참조 대상이 없는 항목만 건너뛴다.
+        }
+      }
+
+      // 프리셋의 참조 무결성을 검사하기 전에 셋리스트와 인트로를 복원한다.
+      for (final row in rows('setlists')) {
+        restoreRow(row, (r) => _memory.saveSetlist(Setlist.fromJson(r)));
+      }
+      for (final row in rows('intro_assets')) {
+        restoreRow(row, (r) => _memory.saveIntroAsset(IntroAsset.fromJson(r)));
+      }
+      for (final row in rows('presets')) {
+        restoreRow(row, (r) => _memory.savePreset(Preset.fromJson(r)));
+      }
+      for (final row in rows('preset_sections')) {
+        restoreRow(row, (r) => _memory.saveSection(PresetSection.fromJson(r)));
+      }
+      restoreRow(
+        data['app_settings'],
+        (r) => _memory.saveSettings(AppSettings.fromJson(r)),
+      );
+      restoreRow(data['free_preset'], (r) => _freePreset = Preset.fromJson(r));
+    } catch (_) {
+      _memory = InMemoryClickerRepository(seed: false);
+      _freePreset = null;
+      try {
+        _file.renameSync('${_file.path}.bak');
+      } catch (_) {
+        // 백업할 수 없어도 빈 상태로 시작한다.
+      }
     }
-    for (final row in rows('intro_assets')) {
-      _memory.saveIntroAsset(IntroAsset.fromJson(row));
-    }
-    for (final row in rows('presets')) {
-      _memory.savePreset(Preset.fromJson(row));
-    }
-    for (final row in rows('preset_sections')) {
-      _memory.saveSection(PresetSection.fromJson(row));
-    }
-    final settings = data['app_settings'] as RowMap?;
-    if (settings != null) _memory.saveSettings(AppSettings.fromJson(settings));
-    final free = data['free_preset'] as RowMap?;
-    if (free != null) _freePreset = Preset.fromJson(free);
   }
 
   T _commit<T>(T Function() change) {
     final result = change();
-    final lists = setlists;
-    final presets = lists.expand((list) => presetsFor(list.id)).toList();
-    final json = jsonEncode({
-      'setlists': lists,
-      'presets': presets,
-      'preset_sections': presets.expand((p) => sectionsFor(p.id)).toList(),
-      'intro_assets': introAssets,
-      'app_settings': settings,
-      'free_preset': freePreset,
-    });
-    final temp = File('${_file.path}.tmp');
-    temp.writeAsStringSync(json, flush: true);
-    temp.renameSync(_file.path);
+    try {
+      final lists = setlists;
+      final presets = lists.expand((list) => presetsFor(list.id)).toList();
+      final json = jsonEncode({
+        'setlists': lists,
+        'presets': presets,
+        'preset_sections': presets.expand((p) => sectionsFor(p.id)).toList(),
+        'intro_assets': introAssets,
+        'app_settings': settings,
+        'free_preset': freePreset,
+      });
+      _file.parent.createSync(recursive: true);
+      final temp = File('${_file.path}.tmp');
+      temp.writeAsStringSync(json, flush: true);
+      temp.renameSync(_file.path);
+    } catch (_) {
+      // 파일 저장에 실패해도 메모리에 반영된 변경 사항은 유지한다.
+    }
     return result;
   }
 
