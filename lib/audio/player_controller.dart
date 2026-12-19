@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/models/clicker_models.dart';
 import '../data/repositories/clicker_repository.dart';
+import '../data/repositories/persistent_clicker_repository.dart';
 import '../domain/tap_tempo_calculator.dart';
 import 'audio_asset_loader.dart';
 import 'audio_engine_adapter.dart';
@@ -22,6 +23,9 @@ class PlayerController extends ChangeNotifier {
        _backgroundBridge =
            backgroundBridge ?? MethodChannelBackgroundPlaybackBridge(),
        tempo = TapTempoCalculator(clock: clock) {
+    if (repository case PersistentClickerRepository repo) {
+      _freePreset = repo.freePreset ?? _freePreset;
+    }
     _connect(engine ?? _newEngine());
     _backgroundBridge.setOnStopRequested(stop);
     refresh();
@@ -190,6 +194,9 @@ class PlayerController extends ChangeNotifier {
       repository.savePreset(value);
       _stagePreset = value;
     } else {
+      if (repository case PersistentClickerRepository repo) {
+        repo.saveFreePreset(value);
+      }
       _freePreset = _withDefaults(value);
     }
     if (previous?.sound != current?.sound ||

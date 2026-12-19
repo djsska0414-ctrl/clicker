@@ -25,6 +25,10 @@ class MainActivity : FlutterActivity() {
         ClickerPlaybackService.onStopAction = stopAction
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "getAppDataDir" -> {
+                    result.success(applicationContext.filesDir.absolutePath)
+                    return@setMethodCallHandler
+                }
                 "startService", "updateService" -> {
                     val title = call.argument<String>("title")
                     val bpm = call.argument<Number>("bpm")?.toDouble()

@@ -1,14 +1,32 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'audio/audio_engine_adapter.dart';
 import 'audio/player_controller.dart';
 import 'data/repositories/clicker_repository.dart';
+import 'data/repositories/persistent_clicker_repository.dart';
 import 'domain/tap_tempo_calculator.dart';
 import 'theme/stage_theme.dart';
 import 'ui/screens/live_player_screen.dart';
 
-void main() => runApp(const ClickerApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('com.clicker/background_playback');
+  String? dirPath;
+  try {
+    dirPath = await channel.invokeMethod<String>('getAppDataDir');
+  } catch (_) {
+    // 앱 내부 경로를 얻을 수 없으면 시스템 임시 경로를 사용한다.
+  }
+  final storageDir = dirPath == null || dirPath.isEmpty
+      ? Directory.systemTemp
+      : Directory(dirPath);
+  final repo = PersistentClickerRepository(storageDir);
+  runApp(ClickerApp(repository: repo));
+}
 
 class ClickerApp extends StatefulWidget {
   const ClickerApp({
@@ -58,7 +76,7 @@ class _ClickerAppState extends State<ClickerApp> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: '클리커',
+    title: 'CLICKER',
     debugShowCheckedModeBanner: false,
     locale: const Locale('ko'),
     supportedLocales: const [Locale('ko')],
