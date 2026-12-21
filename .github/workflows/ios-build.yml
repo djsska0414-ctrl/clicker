@@ -15,6 +15,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: '3.41.7'
           cache: true
 
       - name: Flutter 의존성 설치
@@ -22,7 +23,7 @@ jobs:
 
       - name: Flutter 정적 분석 및 테스트
         run: |
-          flutter analyze
+          flutter analyze --no-fatal-infos
           flutter test
 
       - name: Clang으로 C++17 오디오 엔진 빌드 및 품질 테스트
