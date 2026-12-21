@@ -52,6 +52,10 @@ foreach(target IN ITEMS clicker_audio_engine clicker_audio_engine_static)
             # 프리팹이 없으면 백엔드에서 플랫폼 오디오 심벌을 동적으로 읽는다.
             target_link_libraries(${target} PRIVATE dl)
         endif()
+    elseif(APPLE)
+        find_library(AUDIO_TOOLBOX_FRAMEWORK AudioToolbox REQUIRED)
+        # 정적 라이브러리로 링크하는 테스트 실행 파일에도 프레임워크가 전달되도록 PUBLIC으로 연결한다.
+        target_link_libraries(${target} PUBLIC ${AUDIO_TOOLBOX_FRAMEWORK})
     endif()
 endforeach()
 
