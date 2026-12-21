@@ -54,10 +54,8 @@ Future<(PlayerController, SimulatedAudioEngineAdapter)> _pumpApp(
 }
 
 Future<void> _verifyViewports(WidgetTester tester) async {
-  final scroll = find.descendant(
-    of: find.byType(LivePlayerScreen),
-    matching: find.byType(SingleChildScrollView),
-  );
+  final screen = find.byType(LivePlayerScreen);
+  final scroll = find.descendant(of: screen, matching: find.byType(SingleChildScrollView));
   for (final (device, size, padding) in _phones) {
     final (controller, _) = await _pumpApp(tester, size, padding);
     expect(tester.takeException(), isNull, reason: device);
@@ -148,7 +146,7 @@ Future<void> _verifyFlow(WidgetTester tester) async {
   expect(find.byTooltip('앞으로 이동'), findsNothing);
   expect(find.byTooltip('뒤로 이동'), findsNothing);
   await tap(find.text('저장'));
-  expect(controller.sections.map((s) => s.name), ['Intro', 'Chorus']);
+  expect(controller.sections.map((s) => (s.name, s.bars)), [('Intro', 1), ('Chorus', 1)]);
   await tap(find.text('섹션 편집'));
   expect(find.byType(SectionEditorScreen), findsOneWidget);
   expect(find.text('1마디'), findsNWidgets(2));
@@ -186,7 +184,7 @@ Future<void> _verifyFlow(WidgetTester tester) async {
 
   await tap(find.byTooltip('프리셋 편집'));
   expect(find.byType(PresetEditorScreen), findsOneWidget);
-  expect(find.text('패드 및 카운트인'), findsOneWidget);
+  expect(find.text('패드 및 카운트인').hitTestable(), findsOneWidget);
   expect(find.text('인트로 음원'), findsNothing);
   await tap(find.byType(BackButton));
   await tap(find.byTooltip('설정'));
