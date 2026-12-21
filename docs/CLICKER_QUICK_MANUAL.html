@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLICKER v2.1.2 사용자 퀵 매뉴얼</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    :root {
+      --bg: #07080A;
+      --panel: #0E1015;
+      --card: #111216;
+      --elevated: #17191F;
+      --border: #262932;
+      --text: #F4F5F7;
+      --muted: #98A0B3;
+      --disabled: #555C6E;
+      --red: #FF6363;
+      --blue: #60A5FA;
+      --green: #34D399;
+      --teal: #2DD4BF;
+      --purple: #C084FC;
+      --cyan: #38BDF8;
+      --slate: #94A3B8;
+      --orange: #FB923C;
+      --amber: #FBBF24;
+      --white: #FFFFFF;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 상단 네비게이션 바 */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(7, 8, 10, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
+      background: var(--red);
+      color: #07080A;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      letter-spacing: 0.6px;
+    }
+    .brand-title {
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .nav-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .nav-btn {
+      background: var(--elevated);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .nav-btn:hover { color: var(--text); border-color: #3D4352; }
+    .nav-btn.active {
+      background: var(--white);
+      color: #07080A;
+      border-color: var(--white);
+    }
+    .print-btn {
+      background: rgba(255, 99, 99, 0.14);
+      color: var(--red);
+      border: 1px solid rgba(255, 99, 99, 0.45);
+      border-radius: 10px;
+      padding: 6px 14px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .print-btn:hover { background: rgba(255, 99, 99, 0.24); }
+
+    /* 본문 컨테이너 */
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    /* 각 페이지 시트 */
+    .manual-page {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 26px 28px 28px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+    }
+    .manual-page.hidden { display: none; }
+
+    .page-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+    .page-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--red);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 4px;
+    }
+    .page-title {
+      margin: 0;
+      font-size: 23px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+    .page-desc {
+      margin: 4px 0 0;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    .page-hint {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 10px;
+    }
+
+    /* 2단 레이아웃: 좌측 폰 화면 + 우측 번호별 기능 설명 */
+    .page-grid {
+      display: grid;
+      grid-template-columns: 368px 1fr;
+      gap: 26px;
+      align-items: start;
+    }
+    .page-grid.dual-phone {
+      grid-template-columns: 368px 1fr;
+    }
+    @media (max-width: 940px) {
+      .page-grid, .page-grid.dual-phone {
+        grid-template-columns: 1fr;
+      }
+      .phone-column {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+    }
+
+    /* 스마트폰 목업 프레임 */
+    .phone-frame {
+      width: 356px;
+      max-width: 100%;
+      background: var(--bg);
+      border: 2px solid #303543;
+      border-radius: 30px;
+      padding: 12px 11px 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255,255,255,0.04);
+      position: relative;
+    }
+    .phone-frame + .phone-frame {
+      margin-top: 16px;
+    }
+    .phone-notch {
+      width: 84px;
+      height: 5px;
+      background: #232732;
+      border-radius: 99px;
+      margin: 0 auto 9px;
+    }
+    .phone-caption {
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 8px;
+      letter-spacing: 0.3px;
+    }
+
+    /* 박스 테두리 콜아웃 (핵심 기능!) */
+    .callout-box {
+      position: relative;
+      border: 2px dashed var(--box-color, var(--red));
+      border-radius: 14px;
+      padding: 5px;
+      margin: 5px 0;
+      background: color-mix(in srgb, var(--box-color, #FF6363) 7%, transparent);
+      transition: all 0.18s ease;
+      cursor: pointer;
+    }
+    .callout-box:hover,
+    .callout-box.active {
+      border-style: solid;
+      background: color-mix(in srgb, var(--box-color, #FF6363) 18%, transparent);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--box-color, #FF6363) 26%, transparent);
+      transform: translateY(-1px);
+    }
+    .callout-tag {
+      position: absolute;
+      top: -10px;
+      left: -8px;
+      z-index: 5;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--box-color, var(--red));
+      color: #07080A;
+      font-size: 11.5px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.65);
+    }
+    .callout-tag.right {
+      left: auto;
+      right: -8px;
+    }
+
+    /* 앱 내부 UI 컴포넌트 스타일 (CLICKER v2.1.2 실제 디자인) */
+    .ui-row { display: flex; align-items: center; gap: 6px; }
+    .ui-row-between { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .ui-center { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+    .ui-seg {
+      display: inline-flex;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 2px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .ui-seg span {
+      padding: 5px 9px;
+      border-radius: 8px;
+      color: var(--muted);
+    }
+    .ui-seg span.on {
+      background: var(--white);
+      color: #07080A;
+    }
+    .ui-icon-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 7px;
+      font-size: 10.5px;
+      color: var(--text);
+      font-weight: 600;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.1;
+    }
+    .ui-chip {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .ui-chip.red {
+      color: var(--red);
+      border-color: var(--red);
+      background: rgba(255, 99, 99, 0.14);
+    }
+    .ui-chip.song {
+      flex: 1;
+      justify-content: space-between;
+      font-weight: 700;
+      padding: 6px 9px;
+      background: rgba(23, 25, 31, 0.92);
+    }
+    .ui-beats {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      padding: 4px 0;
+    }
+    .ui-beat {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      position: relative;
+    }
+    .ui-beat.strong {
+      background: var(--red);
+      border-color: var(--red);
+      color: #07080A;
+      box-shadow: 0 0 14px rgba(255, 99, 99, 0.55);
+    }
+    .ui-beat.med { border-color: var(--blue); }
+    .ui-beat.mute {
+      background: #07080A;
+      color: var(--disabled);
+      border-color: #1F222B;
+    }
+    .ui-bpm-box {
+      text-align: center;
+      padding: 4px 0 2px;
+    }
+    .ui-bpm-num {
+      font-size: 54px;
+      font-weight: 800;
+      letter-spacing: -2.5px;
+      line-height: 1.0;
+      font-variant-numeric: tabular-nums;
+      color: var(--white);
+    }
+    .ui-bpm-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      letter-spacing: 0.6px;
+    }
+    .ui-adj-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .ui-adj-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 7px 0;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .ui-transport {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .ui-tap {
+      background: var(--elevated);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 13px;
+      padding: 13px 0;
+      text-align: center;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .ui-play {
+      background: var(--white);
+      color: #07080A;
+      border-radius: 13px;
+      padding: 13px 0;
+      text-align: center;
+      font-size: 17px;
+      font-weight: 800;
+    }
+    .ui-play.stop {
+      background: var(--red);
+      color: #07080A;
+    }
+
+    /* 공연모드 섹션 레일 & 곡 이동 */
+    .ui-rail {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .ui-scard {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 6px 7px;
+      font-size: 11px;
+    }
+    .ui-scard.active {
+      background: rgba(255, 99, 99, 0.14);
+      border: 1.5px solid var(--red);
+    }
+    .ui-scard.queued {
+      border: 1.5px solid var(--white);
+    }
+    .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+    .ui-progress {
+      height: 3px;
+      background: var(--border);
+      border-radius: 99px;
+      margin-top: 5px;
+      overflow: hidden;
+    }
+    .ui-progress > i {
+      display: block;
+      height: 100%;
+      width: 100%;
+      background: var(--red);
+    }
+    .ui-nav {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+    .ui-nav-btn {
+      background: var(--elevated);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+    .ui-nav-btn b { display: block; font-size: 11.5px; }
+    .ui-nav-btn small { display: block; font-size: 10px; color: var(--muted); }
+
+    /* 셋리스트 / 편집 화면 카드 */
+    .ui-appbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 4px 6px;
+      font-size: 13.5px;
+      font-weight: 800;
+    }
+    .ui-save-pill {
+      background: var(--white);
+      color: #07080A;
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .ui-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 9px 10px;
+      font-size: 11.5px;
+    }
+    .ui-set-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 9px;
+      margin-top: 6px;
+    }
+    .ui-set-row.active { border-color: rgba(255, 99, 99, 0.7); }
+    .ui-pad-badge {
+      display: inline-block;
+      font-size: 9.5px;
+      font-weight: 800;
+      color: var(--red);
+      background: rgba(255, 99, 99, 0.14);
+      border: 1px solid rgba(255, 99, 99, 0.4);
+      border-radius: 5px;
+      padding: 1px 5px;
+      margin-top: 3px;
+    }
+
+    /* 섹션 편집 2열 슬림 카드 그리드 */
+    .ui-palette {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 5px;
+    }
+    .ui-pchip {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px 7px;
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .ui-editor-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .ui-ecard {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 7px;
+    }
+    .ui-ecard.drag-target {
+      border: 1.5px solid var(--red);
+      background: rgba(255, 99, 99, 0.08);
+    }
+    .ui-stepper {
+      margin-top: 6px;
+      background: var(--elevated);
+      border-radius: 9px;
+      padding: 4px 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .ui-switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 11px;
+    }
+    .ui-switch {
+      width: 30px;
+      height: 17px;
+      border-radius: 99px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      position: relative;
+      flex-shrink: 0;
+    }
+    .ui-switch.on {
+      background: var(--red);
+      border-color: var(--red);
+    }
+    .ui-switch::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .ui-switch.on::after {
+      left: auto;
+      right: 2px;
+      background: #07080A;
+    }
+
+    /* 설정 / 프리셋 폼 요소 */
+    .ui-group-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text);
+      margin: 2px 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .ui-setting-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 4px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+    }
+    .ui-setting-item:last-child { border-bottom: none; }
+    .ui-setting-val {
+      color: var(--red);
+      font-weight: 700;
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .ui-field {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 6px 8px;
+      margin-top: 6px;
+      font-size: 11px;
+    }
+    .ui-field small { display: block; font-size: 9.5px; color: var(--muted); }
+    .ui-key-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 4px;
+      margin-top: 5px;
+    }
+    .ui-key {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 0;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 700;
+    }
+    .ui-key.on {
+      background: var(--red);
+      border-color: var(--red);
+      color: #07080A;
+    }
+
+    /* 우측 기능 설명 카드 리스트 */
+    .legend-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .legend-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--box-color, var(--red));
+      border-radius: 14px;
+      padding: 12px 14px;
+      transition: all 0.16s ease;
+      cursor: pointer;
+    }
+    .legend-card:hover,
+    .legend-card.active {
+      background: #171A22;
+      border-color: var(--box-color, var(--red));
+      transform: translateX(3px);
+    }
+    .legend-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 5px;
+    }
+    .legend-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .legend-num {
+      min-width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--box-color, var(--red));
+      color: #07080A;
+      font-size: 12px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .legend-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .check-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+    .check-label input {
+      accent-color: var(--red);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .legend-card.checked {
+      opacity: 0.78;
+    }
+    .legend-card.checked .legend-title {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+    .legend-body {
+      margin: 0;
+      font-size: 13px;
+      color: #C8CEDC;
+    }
+    .legend-body ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+    }
+    .legend-body li {
+      margin-bottom: 3px;
+    }
+    .kbd {
+      display: inline-block;
+      background: var(--elevated);
+      border: 1px solid #353B4B;
+      border-radius: 6px;
+      padding: 0 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--white);
+    }
+
+    /* 하단 참고 박스 (보이스 카운트 표, 우선순위 표, 체크리스트) */
+    .info-box {
+      margin-top: 12px;
+      background: rgba(23, 25, 31, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    .info-box h4 {
+      margin: 0 0 8px;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--white);
+    }
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.2px;
+    }
+    .mini-table th, .mini-table td {
+      border-bottom: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+    }
+    .mini-table th {
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .mini-table tr:last-child td { border-bottom: none; }
+    .beat-pill {
+      display: inline-block;
+      background: rgba(255, 99, 99, 0.16);
+      color: var(--red);
+      border: 1px solid rgba(255, 99, 99, 0.4);
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-weight: 800;
+      font-size: 11.5px;
+      margin-right: 3px;
+    }
+    .beat-pill.white {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--white);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    /* 인쇄 / PDF 5페이지 분할 */
+    @media print {
+      body { background: #07080A !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .topbar { display: none !important; }
+      .container { padding: 0; gap: 0; max-width: 100%; }
+      .manual-page {
+        display: block !important;
+        border-radius: 0;
+        border: none;
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+        padding: 14px 18px;
+      }
+      .manual-page:last-child { page-break-after: auto; break-after: auto; }
+      .page-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">CLICKER v2.1.2</span>
+      <div>
+        <div class="brand-title">사용자 퀵 매뉴얼 (5페이지 비주얼 가이드)</div>
+        <div class="brand-sub">화면 박스 테두리(①~⑦)를 클릭하거나 마우스를 올리면 해당 기능 설명이 강조됩니다</div>
+      </div>
+    </div>
+    <nav class="nav-tabs" aria-label="페이지 선택">
+      <button class="nav-btn active" data-filter="all">전체 5페이지</button>
+      <button class="nav-btn" data-filter="page1">P1 기본모드</button>
+      <button class="nav-btn" data-filter="page2">P2 공연모드·셋리스트</button>
+      <button class="nav-btn" data-filter="page3">P3 섹션편집·보이스</button>
+      <button class="nav-btn" data-filter="page4">P4 글로벌 설정</button>
+      <button class="nav-btn" data-filter="page5">P5 로컬 설정</button>
+      <button class="print-btn" onclick="window.print()">🖨️ PDF 저장 / 인쇄</button>
+    </nav>
+  </header>
+
+  <main class="container">
+
+    <!-- ===================== PAGE 1: 기본모드 ===================== -->
+    <section class="manual-page" id="page1">
+      <div class="page-header">
+        <div>
+          <div class="page-kicker">Page 1 / 5 · Basic Mode</div>
+          <h1 class="page-title">기본모드 (자유 메트로놈)</h1>
+          <p class="page-desc">앱을 켜자마자 셋리스트 없이 즉시 연습·합주하는 화면입니다. 클릭 음색과 보이스팩은 글로벌 설정을 그대로 따릅니다.</p>
+        </div>
+        <div class="page-hint">💡 화면 박스와 우측 설명 카드는 서로 연동됩니다</div>
+      </div>
+
+      <div class="page-grid">
+        <div class="phone-column">
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-caption">기본모드 화면 (LivePlayerScreen)</div>
+
+            <div class="callout-box" data-id="p1-1" style="--box-color: #60A5FA;">
+              <span class="callout-tag">1</span>
+              <div class="ui-row-between">
+                <div class="ui-seg"><span class="on">기본</span><span>공연 모드</span></div>
+                <div class="ui-row">
+                  <span class="ui-icon-btn">🔓<span>잠금</span></span>
+                  <span class="ui-icon-btn">⚙<span>설정</span></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p1-2" style="--box-color: #34D399;">
+              <span class="callout-tag">2</span>
+              <div class="ui-row-between" style="padding: 2px 3px;">
+                <strong style="font-size: 13px;">자유 메트로놈</strong>
+                <span class="ui-chip">＋ 공연 모드에 저장</span>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p1-3" style="--box-color: #C084FC;">
+              <span class="callout-tag">3</span>
+              <div class="ui-center">
+                <span class="ui-chip">키 C</span>
+                <span class="ui-chip red">패드 켜짐</span>
+                <span class="ui-chip red">카운트인</span>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p1-4" style="--box-color: #FBBF24;">
+              <span class="callout-tag">4</span>
+              <div class="ui-beats">
+                <div class="ui-beat strong">1</div>
+                <div class="ui-beat">2</div>
+                <div class="ui-beat med">3</div>
+                <div class="ui-beat mute">4</div>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p1-5" style="--box-color: #FF6363;">
+              <span class="callout-tag">5</span>
+              <div class="ui-bpm-box">
+                <div style="font-size: 10px; color: var(--muted);">▲ 위아래 드래그 (1 BPM 정수 · 햅틱) ▼</div>
+                <div class="ui-bpm-num">112.0</div>
+                <div class="ui-bpm-sub">분당 박자 수</div>
+              </div>
+              <div class="ui-adj-grid">
+                <div class="ui-adj-btn">-1</div>
+                <div class="ui-adj-btn">-0.1</div>
+                <div class="ui-adj-btn">+0.1</div>
+                <div class="ui-adj-btn">+1</div>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p1-6" style="--box-color: #38BDF8;">
+              <span class="callout-tag">6</span>
+              <div class="ui-center">
+                <span class="ui-chip">4/4</span>
+                <span class="ui-chip">기본 박</span>
+                <span class="ui-chip">🎛 박자 설정</span>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p1-7" style="--box-color: #FB923C;">
+              <span class="callout-tag">7</span>
+              <div class="ui-transport">
+                <div class="ui-tap">탭</div>
+                <div class="ui-play">▶ 재생</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="legend-list">
+          <div class="legend-card" data-id="p1-1" style="--box-color: #60A5FA;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">1</span><span class="legend-title">모드 전환 · 잠금 · 글로벌 설정</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p1-1" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <span class="kbd">기본</span> / <span class="kbd">공연 모드</span>를 즉시 오갑니다. <span class="kbd">잠금</span>을 누르면 정지 외 모든 버튼이 잠겨 실수 터치를 막아주며, <span class="kbd">⚙ 설정</span>에서 앱 공통 음색·보이스·오디오를 바꿉니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p1-2" style="--box-color: #34D399;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">2</span><span class="legend-title">공연 모드에 저장</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p1-2" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              합주 중 기본모드에서 맞춰 둔 BPM·박자·패드·카운트인 값을 원하는 셋리스트의 <strong>새 곡으로 추가</strong>하거나 <strong>기존 곡에 덮어쓰기</strong>로 바로 저장합니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p1-3" style="--box-color: #C084FC;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">3</span><span class="legend-title">패드 키 시트 · 패드 ON/OFF · 카운트인</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p1-3" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <span class="kbd">키 C</span>를 누르면 하단 시트가 열려 <strong>12키(C~B) · 패드 볼륨 페이더(0~100%) · 유지 박자 수(카운트인 직후/4/8/16박/계속 유지/1~32박)</strong>를 즉시 조절합니다. <span class="kbd">카운트인</span> 버튼으로 1마디 예비 카운트를 켜고 끕니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p1-4" style="--box-color: #FBBF24;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">4</span><span class="legend-title">박자 LED 직접 탭 강세 변경</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p1-4" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              각 박자 동그라미를 직접 탭하면 <strong>무음(🔇) → 약 → 중(파랑) → 강(빨강)</strong> 4단계로 순환합니다. 재생 중에도 실시간 반영됩니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p1-5" style="--box-color: #FF6363;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">5</span><span class="legend-title">BPM 드래그 다이얼 & 미세 조정</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p1-5" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              큰 숫자 영역을 위·아래로 쓸어 올리고 내리면 가벼운 햅틱과 함께 <strong>1 BPM 정수 단위</strong>로 바뀝니다. 하단 <span class="kbd">-1</span> <span class="kbd">-0.1</span> <span class="kbd">+0.1</span> <span class="kbd">+1</span> 버튼으로 소수 첫째 자리까지 정밀 조절합니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p1-6" style="--box-color: #38BDF8;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">6</span><span class="legend-title">박자 · 세분박 통합 설정</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p1-6" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              현재 박자표와 세분박을 한눈에 보고, <span class="kbd">박자 설정</span> 버튼 하나로 <strong>분자(1~16)/분모(2·4·8·16) · 박자별 강세 · 세분박 5종(기본/8분/16분/셋잇단/점8분) · 세분박 음량</strong>을 한 번에 설정합니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p1-7" style="--box-color: #FB923C;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">7</span><span class="legend-title">탭 템포 & 백그라운드 재생/정지</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p1-7" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <span class="kbd">탭</span>을 박자에 맞춰 2회 이상 누르면 템포가 자동 계산됩니다. <span class="kbd">▶ 재생</span> 후 스마트폰 <strong>화면을 꺼도 클릭이 유지</strong>되며 상단 알림바에서 바로 정지할 수 있습니다.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== PAGE 2: 공연모드 1 (무대 & 셋리스트) ===================== -->
+    <section class="manual-page" id="page2">
+      <div class="page-header">
+        <div>
+          <div class="page-kicker">Page 2 / 5 · Performance Mode ①</div>
+          <h1 class="page-title">공연모드 ① — 무대 1페이지 & 셋리스트 관리법</h1>
+          <p class="page-desc">공연모드는 스크롤 없는 한 화면에 모든 조작이 배치되며, 셋리스트 단위로 곡 순서를 관리합니다.</p>
+        </div>
+        <div class="page-hint">💡 상단 폰: 공연모드 메인 · 하단 폰: 셋리스트 관리</div>
+      </div>
+
+      <div class="page-grid dual-phone">
+        <div class="phone-column">
+          <!-- 폰 1: 공연모드 1페이지 -->
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-caption">① 공연모드 메인 (스크롤 없는 1페이지 고정)</div>
+
+            <div class="callout-box" data-id="p2-1" style="--box-color: #60A5FA;">
+              <span class="callout-tag">1</span>
+              <div class="ui-row">
+                <div class="ui-seg"><span>기본</span><span class="on">공연</span></div>
+                <span class="ui-chip song"><span>새벽의 시작</span><span style="color:var(--muted)">▾</span></span>
+                <span class="ui-icon-btn">✎</span>
+                <span class="ui-icon-btn">🔓</span>
+                <span class="ui-icon-btn">⚙</span>
+              </div>
+            </div>
+
+            <div class="ui-center" style="margin: 4px 0;">
+              <span class="ui-chip">키 G</span>
+              <span class="ui-chip red">패드 켜짐</span>
+              <span class="ui-chip red">카운트인</span>
+            </div>
+
+            <div class="callout-box" data-id="p2-2" style="--box-color: #FF6363;">
+              <span class="callout-tag">2</span>
+              <div class="ui-row-between" style="font-size: 11px; padding: 0 2px;">
+                <strong style="color: var(--red);">다음: Chorus · 1마디 남음</strong>
+                <span style="color: var(--blue); font-weight: 700;">섹션 편집</span>
+              </div>
+              <div class="ui-rail">
+                <div class="ui-scard">
+                  <div><span class="dot" style="background:var(--blue)"></span><b>Intro</b></div>
+                  <small style="color:var(--muted)">4마디</small>
+                </div>
+                <div class="ui-scard active">
+                  <div><span class="dot" style="background:var(--green)"></span><b>Verse</b></div>
+                  <small>8 / 8 마디</small>
+                  <div class="ui-progress"><i></i></div>
+                </div>
+                <div class="ui-scard queued">
+                  <div><span class="dot" style="background:var(--red)"></span><b>Chorus</b></div>
+                  <small style="color:var(--white); font-weight:700;">다음 마디 이동</small>
+                </div>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p2-3" style="--box-color: #FBBF24;">
+              <span class="callout-tag">3</span>
+              <div class="ui-beats" style="padding:2px 0;">
+                <div class="ui-beat strong" style="width:28px;height:28px;font-size:11px;">1</div>
+                <div class="ui-beat" style="width:28px;height:28px;font-size:11px;">2</div>
+                <div class="ui-beat med" style="width:28px;height:28px;font-size:11px;">3</div>
+                <div class="ui-beat" style="width:28px;height:28px;font-size:11px;">4</div>
+              </div>
+              <div class="ui-bpm-box" style="padding:0;">
+                <div class="ui-bpm-num" style="font-size:40px;">112.0</div>
+                <div class="ui-bpm-sub">분당 박자 수 · -1 / -0.1 / +0.1 / +1 · 4/4 박자 설정</div>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p2-4" style="--box-color: #34D399;">
+              <span class="callout-tag">4</span>
+              <div class="ui-nav" style="margin-bottom:6px;">
+                <div class="ui-nav-btn"><b>⏮ 이전 곡</b><small>첫 곡</small></div>
+                <span class="ui-chip" style="padding:4px 7px;font-size:10.5px;">1 / 3</span>
+                <div class="ui-nav-btn"><b>다음 곡 ⏭</b><small>파도 위에서</small></div>
+              </div>
+              <div class="ui-transport">
+                <div class="ui-tap" style="padding:9px 0;font-size:15px;">탭</div>
+                <div class="ui-play stop" style="padding:9px 0;font-size:15px;">■ 정지</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 폰 2: 셋리스트 관리 -->
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-caption">② 셋리스트 관리 화면 (곡 선택 칩 ▾ 탭)</div>
+
+            <div class="callout-box" data-id="p2-5" style="--box-color: #38BDF8;">
+              <span class="callout-tag">5</span>
+              <div class="ui-row">
+                <div class="ui-field" style="flex:1;margin:0;"><small>셋리스트</small><b>주일 2부 예배 콘티 ▾</b></div>
+                <span class="ui-icon-btn" style="padding:8px 10px;">＋</span>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p2-6" style="--box-color: #C084FC;">
+              <span class="callout-tag">6</span>
+              <div class="ui-set-row active" style="margin-top:0;">
+                <div style="text-align:center;color:var(--red);font-size:10.5px;font-weight:800;">01<br/>≡</div>
+                <div style="flex:1;">
+                  <b style="font-size:12px;">새벽의 시작</b>
+                  <div style="font-size:10px;color:var(--muted);">분당 112박 · 4/4 · G</div>
+                  <span class="ui-pad-badge">[PAD]</span>
+                </div>
+                <span style="color:var(--muted);font-size:13px;">✎ &nbsp;⋮</span>
+              </div>
+              <div class="ui-set-row">
+                <div style="text-align:center;color:var(--muted);font-size:10.5px;font-weight:800;">02<br/>≡</div>
+                <div style="flex:1;">
+                  <b style="font-size:12px;">파도 위에서</b>
+                  <div style="font-size:10px;color:var(--muted);">분당 84박 · 6/8 · D</div>
+                </div>
+                <span style="color:var(--muted);font-size:13px;">✎ &nbsp;⋮</span>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p2-7" style="--box-color: #FB923C;">
+              <span class="callout-tag">7</span>
+              <div class="ui-play" style="padding:9px 0;font-size:13px;">＋ 새 프리셋</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="legend-list">
+          <div class="legend-card" data-id="p2-1" style="--box-color: #60A5FA;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">1</span><span class="legend-title">공연모드 1줄 콤팩트 헤더</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p2-1" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <span class="kbd">곡 제목 ▾</span> 칩을 누르면 <strong>셋리스트 관리</strong>가 열리고, 옆의 <span class="kbd">✎</span> 아이콘을 누르면 현재 곡의 <strong>프리셋 편집(로컬 설정)</strong>으로 바로 들어갑니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p2-2" style="--box-color: #FF6363;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">2</span><span class="legend-title">실시간 섹션 타임라인 레일</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p2-2" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              현재 연주 중인 섹션(빨간 테두리 + 진행 바)과 전환까지 남은 마디 수를 실시간 표시합니다. 우측 <span class="kbd">섹션 편집</span> 버튼으로 콘티 편집 화면에 진입합니다.
+              <ul>
+                <li><strong>재생 전 카드 탭</strong>: 원하는 섹션부터 바로 시작하도록 예약</li>
+                <li><strong>재생 중 다른 카드 탭</strong>: <span class="kbd">다음 마디 이동</span> 예약 (현재 마디 후 점프)</li>
+                <li><strong>재생 중 현재 카드 탭</strong>: <span class="kbd">1회 반복</span> 예약 (현재 섹션 다시 연주)</li>
+              </ul>
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p2-3" style="--box-color: #FBBF24;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">3</span><span class="legend-title">스크롤 없는 자동 맞춤 BPM 영역</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p2-3" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              화면 크기에 맞춰 중앙 BPM 숫자가 자동으로 크기를 조절해 <strong>세로 스크롤 없이 한 페이지에 고정</strong>됩니다. BPM 위아래 드래그 시 화면이 밀리지 않고 정확히 1 BPM씩 조절됩니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p2-4" style="--box-color: #34D399;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">4</span><span class="legend-title">대형 이전/다음 곡 전환 & 잠금</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p2-4" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              버튼 하단에 인접 곡 제목이 미리 표시되어 다음 곡을 헷갈리지 않습니다. <strong>재생 중에도 바로 다음 곡으로 전환</strong>되며, <span class="kbd">잠금</span> 상태에서는 오터치를 차단합니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p2-5" style="--box-color: #38BDF8;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">5</span><span class="legend-title">[셋리스트] 목록 전환 & 새 셋리스트 만들기</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p2-5" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              드롭다운으로 공연/예배별 셋리스트를 전환하고, 우측 <span class="kbd">＋</span> 버튼으로 새 셋리스트를 추가합니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p2-6" style="--box-color: #C084FC;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">6</span><span class="legend-title">[셋리스트] 드래그 정렬 · 선택 · 복제/삭제</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p2-6" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <ul>
+                <li><strong>곡 선택</strong>: 곡 카드를 탭하면 공연모드로 즉시 로드됩니다.</li>
+                <li><strong>순서 변경</strong>: 좌측 <span class="kbd">01 ≡</span> 핸들을 위아래로 드래그해 공연 순서를 바꿉니다.</li>
+                <li><strong>관리</strong>: <span class="kbd">✎</span> 편집 / <span class="kbd">⋮</span> 메뉴에서 <strong>복제</strong> 또는 <strong>삭제</strong>를 실행합니다.</li>
+              </ul>
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p2-7" style="--box-color: #FB923C;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">7</span><span class="legend-title">[셋리스트] 새 프리셋 추가</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p2-7" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              현재 선택된 셋리스트의 맨 아래에 새 곡을 추가합니다. (셋리스트가 아직 없으면 먼저 셋리스트 이름 입력 창이 자동으로 뜹니다.)
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== PAGE 3: 공연모드 2 (섹션 편집 & 보이스) ===================== -->
+    <section class="manual-page" id="page3">
+      <div class="page-header">
+        <div>
+          <div class="page-kicker">Page 3 / 5 · Performance Mode ②</div>
+          <h1 class="page-title">공연모드 ② — 섹션 타임라인 편집법 & 보이스 카운트</h1>
+          <p class="page-desc">9종 영어 섹션 카드를 마디 수로 배치하고, 드래그 앤 드롭으로 콘티 흐름을 정리합니다.</p>
+        </div>
+        <div class="page-hint">💡 공연모드 '섹션 편집' 또는 프리셋 편집 '섹션 타임라인'에서 진입</div>
+      </div>
+
+      <div class="page-grid">
+        <div class="phone-column">
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-caption">섹션 타임라인 편집 (SectionEditorScreen)</div>
+
+            <div class="callout-box" data-id="p3-1" style="--box-color: #60A5FA;">
+              <span class="callout-tag">1</span>
+              <div class="ui-appbar">
+                <span>← 섹션 타임라인 편집</span>
+                <span class="ui-save-pill">✓ 저장</span>
+              </div>
+              <div class="ui-card" style="text-align:center;font-weight:700;">
+                총 24마디 · 예상 길이 0분 51초 · 112.0 BPM
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p3-2" style="--box-color: #34D399;">
+              <span class="callout-tag">2</span>
+              <div style="font-size:11.5px;font-weight:800;">섹션 추가 (9종)</div>
+              <div class="ui-palette">
+                <span class="ui-pchip"><span class="dot" style="background:var(--blue)"></span>+ Intro</span>
+                <span class="ui-pchip"><span class="dot" style="background:var(--green)"></span>+ Verse</span>
+                <span class="ui-pchip"><span class="dot" style="background:var(--teal)"></span>+ Pre</span>
+                <span class="ui-pchip"><span class="dot" style="background:var(--red)"></span>+ Chorus</span>
+                <span class="ui-pchip"><span class="dot" style="background:var(--purple)"></span>+ Bridge</span>
+                <span class="ui-pchip"><span class="dot" style="background:var(--cyan)"></span>+ Interlude</span>
+                <span class="ui-pchip"><span class="dot" style="background:var(--slate)"></span>+ Outro</span>
+                <span class="ui-pchip"><span class="dot" style="background:var(--orange)"></span>+ Solo</span>
+                <span class="ui-pchip"><span class="dot" style="background:var(--amber)"></span>+ Section</span>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p3-3" style="--box-color: #FF6363;">
+              <span class="callout-tag">3</span>
+              <div class="ui-editor-grid">
+                <div class="ui-ecard">
+                  <div class="ui-row-between" style="font-size:11px;">
+                    <span><span style="color:var(--muted)">⋮⋮ 01</span> <span class="dot" style="background:var(--blue)"></span><b>Intro</b></span>
+                    <span style="color:var(--muted)">×</span>
+                  </div>
+                  <div class="ui-stepper"><span>－</span><span>4마디</span><span>＋</span></div>
+                </div>
+                <div class="ui-ecard">
+                  <div class="ui-row-between" style="font-size:11px;">
+                    <span><span style="color:var(--muted)">⋮⋮ 02</span> <span class="dot" style="background:var(--green)"></span><b>Verse</b></span>
+                    <span style="color:var(--muted)">×</span>
+                  </div>
+                  <div class="ui-stepper"><span>－</span><span>8마디</span><span>＋</span></div>
+                </div>
+                <div class="ui-ecard">
+                  <div class="ui-row-between" style="font-size:11px;">
+                    <span><span style="color:var(--muted)">⋮⋮ 03</span> <span class="dot" style="background:var(--teal)"></span><b>Pre</b></span>
+                    <span style="color:var(--muted)">×</span>
+                  </div>
+                  <div class="ui-stepper"><span>－</span><span>4마디</span><span>＋</span></div>
+                </div>
+                <div class="ui-ecard drag-target">
+                  <div class="ui-row-between" style="font-size:11px;">
+                    <span><span style="color:var(--muted)">⋮⋮ 04</span> <span class="dot" style="background:var(--red)"></span><b>Chorus</b></span>
+                    <span style="color:var(--muted)">×</span>
+                  </div>
+                  <div class="ui-stepper"><span>－</span><span>8마디</span><span>＋</span></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p3-4" style="--box-color: #C084FC;">
+              <span class="callout-tag">4</span>
+              <div class="ui-switch-row" style="margin-bottom:6px;">
+                <div>
+                  <b>섹션 전환 시 보이스 안내</b>
+                  <div style="font-size:9.5px;color:var(--muted);">카운트인(Ready) 및 전환 직전 마디에 보이스 + 2-3-4 재생</div>
+                </div>
+                <div class="ui-switch on"></div>
+              </div>
+              <div class="ui-switch-row">
+                <div>
+                  <b>다음 곡으로 자동 이어가기</b>
+                  <div style="font-size:9.5px;color:var(--muted);">마지막 섹션 종료 시 셋리스트 다음 곡으로 자동 전환</div>
+                </div>
+                <div class="ui-switch"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="legend-list">
+          <div class="legend-card" data-id="p3-1" style="--box-color: #60A5FA;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">1</span><span class="legend-title">총 마디·예상 연주 시간 요약 & 저장</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p3-1" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              현재 곡의 박자와 BPM 기준으로 <strong>총 마디 수와 예상 길이(분:초)</strong>가 자동 계산됩니다. 편집 후 반드시 우측 상단 <span class="kbd">✓ 저장</span>을 눌러 영구 저장하세요.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p3-2" style="--box-color: #34D399;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">2</span><span class="legend-title">9종 영어 섹션 추가 팔레트</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p3-2" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <span class="kbd">Intro</span>(4) · <span class="kbd">Verse</span>(8) · <span class="kbd">Pre</span>(4) · <span class="kbd">Chorus</span>(8) · <span class="kbd">Bridge</span>(4) · <span class="kbd">Interlude</span>(4) · <span class="kbd">Outro</span>(4) · <span class="kbd">Solo</span>(8) · <span class="kbd">Section</span>(4) 칩을 탭하면 기본 마디 수로 카드가 즉시 추가됩니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p3-3" style="--box-color: #FF6363;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">3</span><span class="legend-title">2열 슬림 카드 · 드래그 앤 드롭 순서 변경</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p3-3" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <ul>
+                <li><strong>마디 조절</strong>: 카드 하단 <span class="kbd">－</span> / <span class="kbd">＋</span>로 <strong>1~64마디</strong>까지 조절합니다.</li>
+                <li><strong>순서 변경 (드래그 전용)</strong>: 카드를 <strong>길게 눌러</strong> 원하는 자리의 카드 위로 끌어 놓습니다. (놓을 위치 카드 테두리가 빨갛게 강조됩니다.)</li>
+                <li><strong>삭제</strong>: 우측 상단 <span class="kbd">×</span> 버튼으로 카드를 제거합니다.</li>
+              </ul>
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p3-4" style="--box-color: #C084FC;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">4</span><span class="legend-title">보이스 안내 & 다음 곡 자동 이어가기</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p3-4" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <span class="kbd">섹션 전환 시 보이스 안내</span>를 켜면 카운트인과 섹션 마지막 마디에 영어 음성 가이드가 나옵니다. <span class="kbd">다음 곡으로 자동 이어가기</span>를 끄면 마지막 섹션 끝에서 자동 정지하고, 켜면 셋리스트 다음 곡으로 바로 이어집니다.
+            </p>
+          </div>
+
+          <div class="info-box">
+            <h4>🎙️ 박자표별 정방향 보이스 카운트 규칙 (자동 적용)</h4>
+            <table class="mini-table">
+              <thead>
+                <tr><th>구간 / 박자</th><th>1박 보이스</th><th>이어지는 카운트</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><b>카운트인 (첫 섹션)</b></td>
+                  <td><span class="beat-pill">Ready</span></td>
+                  <td>아래 박자 규칙과 동일 *(중간 섹션 선택 시작 시 해당 섹션명)*</td>
+                </tr>
+                <tr>
+                  <td><b>4/4 박자</b></td>
+                  <td><span class="beat-pill">섹션명 / Ready</span></td>
+                  <td>2·3·4박: <span class="beat-pill white">2</span><span class="beat-pill white">3</span><span class="beat-pill white">4</span></td>
+                </tr>
+                <tr>
+                  <td><b>3/4 · 2/4 박자</b></td>
+                  <td><span class="beat-pill">섹션명 / Ready</span></td>
+                  <td>3/4: <span class="beat-pill white">2</span><span class="beat-pill white">3</span> &nbsp;|&nbsp; 2/4: <span class="beat-pill white">2</span></td>
+                </tr>
+                <tr>
+                  <td><b>5/4 · 6/8 · 7/8 등 (5박↑)</b></td>
+                  <td><span class="beat-pill">섹션명 / Ready</span></td>
+                  <td>마지막 4박: <span class="beat-pill white">1</span><span class="beat-pill white">2</span><span class="beat-pill white">3</span><span class="beat-pill white">4</span> *(예: 6/8은 3·4·5·6박)*</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== PAGE 4: 글로벌 설정 ===================== -->
+    <section class="manual-page" id="page4">
+      <div class="page-header">
+        <div>
+          <div class="page-kicker">Page 4 / 5 · Global Settings</div>
+          <h1 class="page-title">글로벌 설정 (앱 전체 공통 설정)</h1>
+          <p class="page-desc">메인 화면 우측 상단 ⚙ 아이콘으로 진입하며, 기본모드 음색·보이스와 무대 화면·오디오 엔진 환경을 설정합니다.</p>
+        </div>
+        <div class="page-hint">💡 설정 화면 진입 시 안전을 위해 재생은 자동 정지됩니다</div>
+      </div>
+
+      <div class="page-grid">
+        <div class="phone-column">
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-caption">글로벌 설정 화면 (SettingsScreen)</div>
+
+            <div class="ui-appbar"><span>← 설정</span></div>
+
+            <div class="callout-box" data-id="p4-1" style="--box-color: #60A5FA;">
+              <span class="callout-tag">1</span>
+              <div class="ui-group-title">🎛 새 프리셋 기본값</div>
+              <div class="ui-card">
+                <div class="ui-setting-item">
+                  <div><b>기본 클릭 음색</b><div style="font-size:9.5px;color:var(--muted);">기본 모드에서 즉시 적용</div></div>
+                  <span class="ui-setting-val">우드 블록 ▾</span>
+                </div>
+                <div class="ui-setting-item">
+                  <div><b>카운트 보이스팩</b><div style="font-size:9.5px;color:var(--muted);">오프라인 영어 음성</div></div>
+                  <span class="ui-setting-val">영어 남성 ▾</span>
+                </div>
+                <div class="ui-setting-item">
+                  <div><b>기본 패드 음색</b><div style="font-size:9.5px;color:var(--muted);">앱을 닫을 때까지 유지</div></div>
+                  <span class="ui-setting-val">끄기 ▾</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p4-2" style="--box-color: #FBBF24;">
+              <span class="callout-tag">2</span>
+              <div class="ui-group-title">☀ 무대 화면</div>
+              <div class="ui-card">
+                <div class="ui-setting-item">
+                  <div><b>시각 플래시</b><div style="font-size:9.5px;color:var(--muted);">박자에 맞춰 화면을 밝힙니다.</div></div>
+                  <div class="ui-switch on"></div>
+                </div>
+                <div class="ui-setting-item">
+                  <div><b>화면 켜짐 유지</b><div style="font-size:9.5px;color:var(--muted);">연주 중 화면 꺼짐 방지</div></div>
+                  <div class="ui-switch on"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p4-3" style="--box-color: #FF6363;">
+              <span class="callout-tag">3</span>
+              <div class="ui-group-title">📊 오디오</div>
+              <div class="ui-card">
+                <div class="ui-setting-item">
+                  <div><b>오디오 버퍼 크기</b><div style="font-size:9.5px;color:var(--muted);">지연 vs 안정성 조절</div></div>
+                  <span class="ui-setting-val">192 프레임 ▾</span>
+                </div>
+                <div class="ui-setting-item">
+                  <div><b>블루투스 지연 경고</b><div style="font-size:9.5px;color:var(--muted);">무선 연결 시 클릭 지연 안내</div></div>
+                  <div class="ui-switch on"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="legend-list">
+          <div class="legend-card" data-id="p4-1" style="--box-color: #60A5FA;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">1</span><span class="legend-title">새 프리셋 기본값 (클릭 · 보이스 · 패드)</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p4-1" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <ul>
+                <li><strong>기본 클릭 음색</strong>: <span class="kbd">우드 블록</span> · <span class="kbd">전자음</span> · <span class="kbd">카우벨</span> · <span class="kbd">림샷</span> 4종 중 선택. <strong>기본모드에서 즉시 적용</strong>됩니다.</li>
+                <li><strong>카운트 보이스팩</strong>: 오프라인 내장 <span class="kbd">영어 남성</span> / <span class="kbd">영어 여성</span> 선택. 숫자 카운트·<code>Ready</code>·9종 섹션 보이스 전체에 쓰입니다.</li>
+                <li><strong>기본 패드 음색</strong>: 새 곡 생성 시 패드 기본 상태(<span class="kbd">끄기</span> / <span class="kbd">오픈 5도</span>)를 정합니다.</li>
+              </ul>
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p4-2" style="--box-color: #FBBF24;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">2</span><span class="legend-title">무대 화면 (시각 플래시 · 화면 켜짐 유지)</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p4-2" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <ul>
+                <li><strong>시각 플래시</strong>: 매 박자마다 화면 배경이 붉게 점멸하여 시끄러운 무대에서도 눈으로 템포를 확인합니다.</li>
+                <li><strong>화면 켜짐 유지</strong>: 연주 중 자동 절전으로 화면이 꺼지지 않게 유지합니다. (직접 전원 버튼으로 화면을 꺼도 백그라운드 재생은 계속됩니다.)</li>
+              </ul>
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p4-3" style="--box-color: #FF6363;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">3</span><span class="legend-title">오디오 (버퍼 크기 · 블루투스 지연 경고)</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p4-3" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <ul>
+                <li><strong>오디오 버퍼 크기</strong>: <span class="kbd">64</span> / <span class="kbd">128</span> / <span class="kbd">192</span> / <span class="kbd">256</span> / <span class="kbd">512 프레임</span>. 작을수록 지연이 짧고 클수록 안정적입니다. <strong>권장: 192 또는 256 프레임</strong>.</li>
+                <li><strong>블루투스 지연 경고</strong>: 무선 이어폰은 레이턴시가 발생하므로 무대에서는 <strong>유선 인이어(IEM) 또는 오디오 인터페이스</strong>를 권장합니다.</li>
+              </ul>
+            </p>
+          </div>
+
+          <div class="info-box">
+            <h4>⚖️ 글로벌 설정 vs 공연모드 로컬 설정 적용 우선순위</h4>
+            <table class="mini-table">
+              <thead>
+                <tr><th>모드</th><th>클릭 음색 / 보이스팩</th><th>화면·버퍼 설정</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><b>기본모드 (자유 메트로놈)</b></td>
+                  <td>항상 <strong>글로벌 설정</strong> 즉시 적용</td>
+                  <td>글로벌 설정 적용</td>
+                </tr>
+                <tr>
+                  <td><b>공연모드 (기존 저장 곡)</b></td>
+                  <td><strong>각 곡의 로컬 설정(프리셋)</strong> 우선 유지</td>
+                  <td>글로벌 설정 적용</td>
+                </tr>
+                <tr>
+                  <td><b>공연모드 (새로 만든 곡)</b></td>
+                  <td>생성 시점의 글로벌 설정을 초기값으로 복사</td>
+                  <td>글로벌 설정 적용</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== PAGE 5: 공연모드 로컬 설정 ===================== -->
+    <section class="manual-page" id="page5">
+      <div class="page-header">
+        <div>
+          <div class="page-kicker">Page 5 / 5 · Song Preset (Local Settings)</div>
+          <h1 class="page-title">공연모드 로컬 설정 (곡별 프리셋 편집)</h1>
+          <p class="page-desc">공연모드 곡 제목 옆 ✎ 아이콘 또는 셋리스트 관리 ✎ / '+ 새 프리셋'으로 진입해 곡별 설정을 독립 저장합니다.</p>
+        </div>
+        <div class="page-hint">💡 우측 상단 '✓ 저장'을 누르면 앱을 종료해도 영구 보관됩니다</div>
+      </div>
+
+      <div class="page-grid">
+        <div class="phone-column">
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-caption">프리셋 편집 화면 (PresetEditorScreen)</div>
+
+            <div class="callout-box" data-id="p5-1" style="--box-color: #60A5FA;">
+              <span class="callout-tag">1</span>
+              <div class="ui-appbar" style="padding-bottom:2px;">
+                <span>← 프리셋 편집</span>
+                <span class="ui-save-pill">✓ 저장</span>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p5-2" style="--box-color: #34D399;">
+              <span class="callout-tag">2</span>
+              <div class="ui-card">
+                <div class="ui-group-title" style="margin-top:0;">🎵 곡 정보</div>
+                <div class="ui-field"><small>곡명</small><b>새벽의 시작</b></div>
+                <div class="ui-field"><small>빠르기 (20~300)</small><b style="font-size:17px;">112.0</b> <span style="color:var(--muted)">BPM</span></div>
+                <div class="ui-field ui-row-between"><span>🎛 박자 &nbsp;4/4 · 기본 박</span><span style="color:var(--muted)">›</span></div>
+                <div class="ui-field ui-row-between"><small style="display:inline">클릭 음색</small><b>우드 블록 ▾</b></div>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p5-3" style="--box-color: #FBBF24;">
+              <span class="callout-tag">3</span>
+              <div class="ui-card ui-row-between">
+                <div>
+                  <b style="font-size:12.5px;">📈 섹션 타임라인</b>
+                  <div style="font-size:10px;color:var(--muted);">현재 4개 섹션 · 총 24마디</div>
+                </div>
+                <span style="color:var(--muted);font-size:15px;">›</span>
+              </div>
+            </div>
+
+            <div class="callout-box" data-id="p5-4" style="--box-color: #FF6363;">
+              <span class="callout-tag">4</span>
+              <div class="ui-card">
+                <div class="ui-group-title" style="margin-top:0;">🎹 패드 및 카운트인</div>
+                <div class="ui-row-between" style="margin-bottom:6px;">
+                  <div><b>패드 사용</b> <span style="color:var(--muted);font-size:10px;">개방 5도</span></div>
+                  <div class="ui-switch on"></div>
+                </div>
+                <div style="font-size:10px;color:var(--muted);">곡의 키 (12키)</div>
+                <div class="ui-key-grid">
+                  <span class="ui-key">C</span><span class="ui-key">C♯</span><span class="ui-key">D</span><span class="ui-key">D♯</span><span class="ui-key">E</span><span class="ui-key">F</span>
+                  <span class="ui-key">F♯</span><span class="ui-key on">G</span><span class="ui-key">G♯</span><span class="ui-key">A</span><span class="ui-key">A♯</span><span class="ui-key">B</span>
+                </div>
+                <div style="font-size:10px;color:var(--muted);margin-top:7px;">패드 유지 (0박 / 4 / 8 / 16 / 계속 / 1~32박 슬라이더)</div>
+                <div class="ui-palette" style="margin-top:4px;">
+                  <span class="ui-pchip">카운트인 직후</span>
+                  <span class="ui-pchip" style="background:var(--red);color:#07080A;border-color:var(--red);">8박</span>
+                  <span class="ui-pchip">계속 유지</span>
+                </div>
+                <div style="font-size:10px;color:var(--muted);margin-top:7px;">카운트인</div>
+                <div class="ui-seg" style="width:100%;justify-content:space-around;margin-top:3px;">
+                  <span>없음</span><span class="on" style="background:var(--red);color:#07080A;">1마디</span><span>2마디</span>
+                </div>
+                <div class="ui-field ui-row-between"><small style="display:inline">카운트 보이스팩</small><b>영어 남성 ▾</b></div>
+                <div class="ui-row-between" style="margin-top:7px;">
+                  <b>카운트인에 클릭 포함</b>
+                  <div class="ui-switch on"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="legend-list">
+          <div class="legend-card" data-id="p5-1" style="--box-color: #60A5FA;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">1</span><span class="legend-title">프리셋 저장 (영구 보관)</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p5-1" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              우측 상단 <span class="kbd">✓ 저장</span>을 누르면 곡명·BPM·박자·클릭 음색·패드·카운트인 설정이 기기 내부 DB에 영구 저장됩니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p5-2" style="--box-color: #34D399;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">2</span><span class="legend-title">곡 정보 (곡명 · BPM · 박자/세분박 · 전용 클릭 음색)</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p5-2" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <ul>
+                <li><strong>곡명 & 빠르기</strong>: 필수 곡명과 <code>20.0~300.0 BPM</code>을 숫자 키패드로 정확히 입력합니다.</li>
+                <li><strong>박자 · 세분박</strong>: 탭하면 통합 시트가 열려 박자표·4단 강세·세분박·세분박 음량을 지정합니다.</li>
+                <li><strong>클릭 음색</strong>: 이 곡에만 적용되는 전용 클릭 음색(우드 블록/전자음/카우벨/림샷)을 고릅니다.</li>
+              </ul>
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p5-3" style="--box-color: #FBBF24;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">3</span><span class="legend-title">섹션 타임라인 바로가기</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p5-3" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              현재 곡에 설정된 섹션 개수와 총 마디 수를 한눈에 확인하고, 탭하면 <strong>섹션 타임라인 편집(Page 3)</strong> 화면으로 바로 이동합니다.
+            </p>
+          </div>
+
+          <div class="legend-card" data-id="p5-4" style="--box-color: #FF6363;">
+            <div class="legend-top">
+              <div class="legend-title-wrap"><span class="legend-num">4</span><span class="legend-title">패드 및 카운트인 (곡별 로컬 사운드)</span></div>
+              <label class="check-label"><input type="checkbox" data-check="p5-4" /> 확인</label>
+            </div>
+            <p class="legend-body">
+              <ul>
+                <li><strong>패드 사용 & 곡의 키</strong>: 따뜻한 개방 5도 패드 ON/OFF 및 12키(C~B)를 지정합니다.</li>
+                <li><strong>패드 유지</strong>: <span class="kbd">카운트인 직후(0박)</span> / <span class="kbd">4박</span> / <span class="kbd">8박</span> / <span class="kbd">16박</span> / <span class="kbd">계속 유지(-1)</span> 또는 슬라이더로 <strong>1~32박</strong>을 지정하면 이후 1.5초간 부드럽게 페이드아웃됩니다.</li>
+                <li><strong>카운트인 & 보이스팩</strong>: <span class="kbd">없음</span> / <span class="kbd">1마디</span> / <span class="kbd">2마디</span>, 이 곡 전용 남·여 영어 보이스팩, 그리고 <span class="kbd">카운트인에 클릭 포함</span> 여부를 선택합니다.</li>
+              </ul>
+            </p>
+          </div>
+
+          <div class="info-box">
+            <h4>✅ 무대 투입 전 30초 최종 체크리스트</h4>
+            <div style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;">
+              <label class="check-label"><input type="checkbox" data-check="chk-1" /> 셋리스트에서 오늘 공연 순서대로 곡을 드래그 정렬했는가?</label>
+              <label class="check-label"><input type="checkbox" data-check="chk-2" /> 블루투스 대신 유선 인이어(IEM) 또는 오디오 인터페이스를 연결했는가?</label>
+              <label class="check-label"><input type="checkbox" data-check="chk-3" /> 곡별 카운트인 마디 수와 '다음 곡으로 자동 이어가기' 설정을 확인했는가?</label>
+              <label class="check-label"><input type="checkbox" data-check="chk-4" /> 연주 시작 직전 우측 상단 <strong>잠금(🔒)</strong>을 켰는가?</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // 상단 페이지 필터 탭 전환
+    const navButtons = document.querySelectorAll('.nav-btn');
+    const pages = document.querySelectorAll('.manual-page');
+    navButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        navButtons.forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.filter;
+        pages.forEach((page) => {
+          page.classList.toggle('hidden', target !== 'all' && page.id !== target);
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+
+    // 화면 박스 테두리 <-> 우측 설명 카드 양방향 하이라이트 연동
+    function setHighlight(id, on) {
+      document.querySelectorAll(`[data-id="${id}"]`).forEach((el) => {
+        el.classList.toggle('active', on);
+      });
+    }
+    document.querySelectorAll('[data-id]').forEach((el) => {
+      const id = el.dataset.id;
+      el.addEventListener('mouseenter', () => setHighlight(id, true));
+      el.addEventListener('mouseleave', () => setHighlight(id, false));
+      el.addEventListener('click', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'LABEL') return;
+        const already = el.classList.contains('active');
+        document.querySelectorAll('[data-id].active').forEach((n) => n.classList.remove('active'));
+        if (!already) setHighlight(id, true);
+      });
+    });
+
+    // 기능 확인 체크박스 상태 로컬 저장
+    const STORAGE_KEY = 'clicker_manual_checks_v212';
+    const savedChecks = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    document.querySelectorAll('input[data-check]').forEach((input) => {
+      const key = input.dataset.check;
+      const card = input.closest('.legend-card');
+      if (savedChecks[key]) {
+        input.checked = true;
+        if (card) card.classList.add('checked');
+      }
+      input.addEventListener('change', () => {
+        savedChecks[key] = input.checked;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(savedChecks));
+        if (card) card.classList.toggle('checked', input.checked);
+      });
+    });
+  </script>
+</body>
+</html>

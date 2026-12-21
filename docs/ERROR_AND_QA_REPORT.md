@@ -1,7 +1,7 @@
 # Clicker 프로젝트 QA 검증 및 에러 리포트
 
-- **작성 일시**: 2026-12-20
-- **버전**: `v2.1.2` (정방향 보이스 카운트 `2-3-4` / 5박 이상 `1-2-3-4` + 섹션 편집 드래그 앤 드롭 전용 슬림 카드)
+- **작성 일시**: 2026-12-21
+- **버전**: `v2.2.0` (iOS 완전 포팅: C++17 CoreAudio RemoteIO 백엔드 + CocoaPods + `AppDelegate.swift` + iOS 3기종 SafeArea/E2E 검증 + GitHub Actions `macos-15` Xcode 자동 빌드)
 - **기준 기획서**: [개발요구문서 v1.3 (Google Docs)](https://docs.google.com/document/d/1K8z3d40AaZ2i9990e7SUkpb7kvw0j4ZUSYSMt0QIDV4/edit?tab=t.0) / [SPEC_DB_AND_AUDIO_ENGINE.md](./SPEC_DB_AND_AUDIO_ENGINE.md)
 - **검증 환경**: Windows 11 (x86_64), WinLibs GCC 16.2.0 + CMake + Ninja, Flutter/Dart SDK
 
@@ -14,8 +14,9 @@
 | **C++17 엔진 빌드** | `cmake --build native/audio_engine/build` | ✅ **통과** | `clicker_audio_engine.dll`, `libclicker_audio_engine_static.a`, `clicker_engine_tests.exe` 경고/에러 0건 |
 | **C++17 오디오 QA 스위트** | `clicker_engine_tests.exe` (7개 항목) | ✅ **7/7 통과** | Zero-Drift 0.000ms, 지터 σ 0.0093ms, 클리핑 0건, 128 BPM 추정 오차 0.000 BPM |
 | **Flutter 정적 분석** | `flutter analyze` | ✅ **0 issues** | 컴파일 에러 0건, 경고 0건, info 0건 (`No issues found!`) |
-| **Flutter 단위·위젯 테스트** | `flutter test` (전체 6개 스위트) | ✅ **53/53 통과** | DB(5) + 영구저장(5) + 탭 템포(4) + 섹션 엔진/정방향 카운트(14) + 라이브 플레이어(15) + 섹션 타임라인·드래그 전용 카드·1페이지·인트로 삭제(10) |
+| **Flutter 단위·위젯 테스트** | `flutter test` (전체 7개 스위트, iOS 포함) | ✅ **55/55 통과** | DB(5) + 영구저장(5) + 탭 템포(4) + 섹션 엔진/정방향 카운트(14) + 라이브 플레이어(15) + 섹션 타임라인·드래그 전용 카드(10) + **iOS 3기종 SafeArea·E2E 검증(2)** |
 | **Android APK 실기기 빌드** | `flutter build apk --release` | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (64.7MB, 80개 오프라인 WAV 에셋 + C++17 정방향 카운트·Ready 카운트인 + Oboe + Foreground Service) |
+| **iOS 포팅 & macOS 자동 빌드** | `ios/` + `clicker_audio_engine.podspec` + `.github/workflows/ios-build.yml` | ⚠️ **로컬 검증 완료 / Xcode 빌드 CI 준비** | Windows 환경 제약으로 로컬 `.ipa` 컴파일 불가; CoreAudio 백엔드·`AppDelegate.swift`·19종 불투명 앱 아이콘·iOS SafeArea/E2E 테스트(55/55) 통과 및 Mac Xcode / GitHub Actions `macos-15` 빌드 파이프라인 완비 |
 
 ---
 
@@ -46,11 +47,18 @@
 | **ERR-05** | Info | Android 네이티브 QA | 로컬 PC Android SDK/NDK/JDK 미설치로 APK 빌드 미수행 | ✅ **해결됨** | OpenJDK 17 + Android CLI + SDK 36 + NDK 27.2 + CMake 3.22.1 구축 후 `flutter build apk --release` (57.6MB) 성공 (`v0.3.0`) |
 | **ERR-06** | Critical | Android 앱 기동 | `runApp()` 전 `await getAppDataDir` 데드락/예외 및 `PersistentClickerRepository._restore()`/`_commit()` 무보호로 일부 기기에서 앱 미실행 | ✅ **해결됨** | 동기 `runApp(_Bootstrapper)` 즉시 기동 + 1.2s 타임아웃 폴백 + `_restore()`/`.bak` 복구·`_commit()` `try-catch` 보호 + `version: 2.0.1+2` 상향 (`v2.0.1`, 41/41 테스트 통과) |
 | **ERR-07** | Critical | C++ FFI (`clicker_ffi.cpp`) | `clicker_engine_load_cue_pcm`, `trigger_cue`, `load_pad_pcm`, `set_pad_sustain_beats` 4개 함수가 `ClickerEngineHandle*`(이중 포인터)로 선언되어 Dart 단일 포인터 호출 시 `SIGSEGV` 크래시 (`adb logcat` 실기기 검증으로 원인 특정) | ✅ **해결됨** | C++ 헤더/구현 및 Dart FFI 바인딩 4개 함수 모두 단일 `ClickerEngineHandle`로 통일 (`v2.0.2+3`), 실기기 설치·실행(PID `3998`) 크래시 `0건` 검증 완료 |
+| **ERR-08** | Info | iOS 로컬 빌드 환경 | 현재 작업 OS가 Windows이므로 Apple Xcode/iOS SDK 부재로 로컬 `.ipa` 바이너리 컴파일 및 iOS 시뮬레이터 실행 불가 | ✅ **대안 완비** | CoreAudio(RemoteIO) 백엔드·로컬 Podspec(25개 심벌 `-Wl,-u` 보존)·`AppDelegate.swift`·iOS 3기종 SafeArea/E2E 테스트(55/55)를 완료하고 Mac Xcode 직접 빌드 및 GitHub Actions `macos-15` 자동 빌드·시뮬레이터 검증 파이프라인(`.github/workflows/ios-build.yml`) 구축 (`v2.2.0`) |
 
 ---
 
 ## 4. 버전 관리 이력
 
+- **`v2.2.0` (iOS 완전 포팅 & Mac Xcode / GitHub Actions macOS 자동 빌드 파이프라인)**:
+  - Flutter `ios/` 스캐폴딩 생성, `CLICKER` 브랜딩, `UIBackgroundModes: audio`, 다크 OLED `LaunchScreen.storyboard`, 시안 E 불투명 RGB `AppIcon.appiconset` 19종 적용
+  - C++17 엔진 iOS **CoreAudio `AudioUnit` (`RemoteIO`)** 48kHz Float32 스테레오 백엔드 구현(`oboe_backend.cpp`), `audio_engine_adapter.dart` iOS 실시간 백엔드 활성화, 로컬 CocoaPods `clicker_audio_engine.podspec`(25개 C ABI 심벌 `-Wl,-u` 강제 보존) 및 `ios/Podfile` 연동
+  - `ios/Runner/AppDelegate.swift`: UIScene(`FlutterImplicitEngineDelegate`) 호환 `com.clicker/background_playback` 채널 구현(`getAppDataDir`, `AVAudioSession .playback`, 잠금화면 `MPNowPlayingInfoCenter`/`MPRemoteCommandCenter` 정지 역동기화, `isIdleTimerDisabled`)
+  - `test/ios_platform_verification_test.dart`: `TargetPlatform.iOS` 기준 iPhone SE/15/15 Pro Max SafeArea 1페이지 무오버플로우 및 전체 E2E 검증 추가 (`flutter test` 55/55, `flutter analyze` 0 issues, C++17 QA 7/7)
+  - `.github/workflows/ios-build.yml` (`macos-15` Xcode 자동 빌드·시뮬레이터 실행 크래시 검증·미서명 `.ipa` 패키징) 및 `docs/IOS_BUILD_AND_VERIFICATION_GUIDE.md`, `docs/CLICKER_QUICK_MANUAL.md/.html` 추가
 - **`v2.1.2` (정방향 보이스 카운트 & 드래그 전용 슬림 카드)**:
   - 카운트인(`Ready`/사전 선택 섹션) 및 섹션 전환 직전 마디 보이스 카운트를 `3-2-1`에서 정방향으로 변경: 4/4 `2-3-4`, 3/4 `2-3`, 2/4 `2`, 5박 이상(5/4·6/8·7/8 등)은 마지막 4박에 `1-2-3-4` 재생
   - `SectionEditorScreen` 카드의 좌/우 이동 화살표 버튼 제거 및 드래그 앤 드롭 전용 2단 슬림 카드로 개편

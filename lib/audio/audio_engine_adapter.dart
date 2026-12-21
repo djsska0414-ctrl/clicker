@@ -591,7 +591,7 @@ final class NativeFfiAudioEngineAdapter extends _Playback {
       bindings ?? ClickerFfiBindings.open(libraryPath: libraryPath),
       sampleRate,
       framesPerBurst,
-      useOfflineBackend ?? !Platform.isAndroid,
+      useOfflineBackend ?? !(Platform.isAndroid || Platform.isIOS),
     );
   }
 

@@ -10,6 +10,13 @@
 #  endif
 #endif
 
+#if defined(__APPLE__)
+#  include <AudioToolbox/AudioToolbox.h>
+#  include <TargetConditionals.h>
+#  include <algorithm>
+#  include <cstring>
+#endif
+
 namespace clicker {
 
 #ifdef __ANDROID__
@@ -126,6 +133,92 @@ void OboeAudioBackend::stop() noexcept {
 }
 
 #endif
+#elif defined(__APPLE__)
+
+struct OboeAudioBackend::Impl {
+    AudioEngine* engine = nullptr;
+    AudioUnit unit = nullptr;
+
+    static OSStatus renderCallback(void* inRefCon, AudioUnitRenderActionFlags* ioActionFlags,
+                                   const AudioTimeStamp*, UInt32, UInt32 inNumberFrames,
+                                   AudioBufferList* ioData) noexcept {
+        if (!ioData || ioData->mNumberBuffers < 1 || !ioData->mBuffers[0].mData) return noErr;
+
+        auto* impl = static_cast<Impl*>(inRefCon);
+        const UInt32 maxFrames = ioData->mBuffers[0].mDataByteSize / static_cast<UInt32>(2 * sizeof(float));
+        const UInt32 count = std::min(inNumberFrames, maxFrames);
+
+        // 마지막 미리듣기 버퍼에는 소리가 남을 수 있으므로 렌더링 전에 종료 여부를 확인한다.
+        if (impl && impl->engine && impl->engine->previewFinished() && ioActionFlags) {
+            *ioActionFlags |= kAudioUnitRenderAction_OutputIsSilence;
+        }
+
+        UInt32 renderedBytes = 0;
+        if (impl && impl->engine && count > 0) {
+            impl->engine->render(static_cast<float*>(ioData->mBuffers[0].mData), static_cast<int32_t>(count));
+            renderedBytes = count * static_cast<UInt32>(2 * sizeof(float));
+        }
+        const auto& buffer = ioData->mBuffers[0];
+        if (renderedBytes < buffer.mDataByteSize) {
+            std::memset(static_cast<unsigned char*>(buffer.mData) + renderedBytes, 0,
+                        buffer.mDataByteSize - renderedBytes);
+        }
+        return noErr;
+    }
+};
+
+bool OboeAudioBackend::start(AudioEngine& engine, int32_t rate, int32_t /*burst*/) {
+    stop();
+    impl_->engine = &engine;
+
+    AudioComponentDescription desc{};
+    desc.componentType = kAudioUnitType_Output;
+#if TARGET_OS_IPHONE
+    desc.componentSubType = kAudioUnitSubType_RemoteIO;
+#else
+    desc.componentSubType = kAudioUnitSubType_DefaultOutput;
+#endif
+    desc.componentManufacturer = kAudioUnitManufacturer_Apple;
+
+    AudioComponent component = AudioComponentFindNext(nullptr, &desc);
+    if (!component || AudioComponentInstanceNew(component, &impl_->unit) != noErr) {
+        stop();
+        return false;
+    }
+
+    AudioStreamBasicDescription format{};
+    format.mSampleRate = static_cast<Float64>(rate);
+    format.mFormatID = kAudioFormatLinearPCM;
+    format.mFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked;
+    format.mBitsPerChannel = 32;
+    format.mChannelsPerFrame = 2;
+    format.mFramesPerPacket = 1;
+    format.mBytesPerFrame = sizeof(float) * 2;
+    format.mBytesPerPacket = sizeof(float) * 2;
+
+    AURenderCallbackStruct callback{Impl::renderCallback, impl_.get()};
+    if (AudioUnitSetProperty(impl_->unit, kAudioUnitProperty_StreamFormat,
+                             kAudioUnitScope_Input, 0, &format, sizeof(format)) != noErr ||
+        AudioUnitSetProperty(impl_->unit, kAudioUnitProperty_SetRenderCallback,
+                             kAudioUnitScope_Input, 0, &callback, sizeof(callback)) != noErr ||
+        AudioUnitInitialize(impl_->unit) != noErr ||
+        AudioOutputUnitStart(impl_->unit) != noErr) {
+        stop();
+        return false;
+    }
+    return true;
+}
+
+void OboeAudioBackend::stop() noexcept {
+    if (impl_->unit) {
+        AudioOutputUnitStop(impl_->unit);
+        AudioUnitUninitialize(impl_->unit);
+        AudioComponentInstanceDispose(impl_->unit);
+        impl_->unit = nullptr;
+    }
+    impl_->engine = nullptr;
+}
+
 #else
 
 // 데스크톱에서는 오프라인 렌더만 지원한다.

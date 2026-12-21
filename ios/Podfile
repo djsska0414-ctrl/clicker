@@ -1,0 +1,46 @@
+platform :ios, '13.0'
+
+ENV['COCOAPODS_DISABLE_STATS'] = 'true'
+
+project 'Runner', {
+  'Debug' => :debug,
+  'Profile' => :release,
+  'Release' => :release,
+}
+
+def flutter_root
+  settings_path = File.expand_path('Flutter/Generated.xcconfig', __dir__)
+  unless File.exist?(settings_path)
+    raise "#{settings_path} 파일을 찾을 수 없습니다."
+  end
+
+  File.foreach(settings_path) do |line|
+    match = line.match(/^FLUTTER_ROOT=(.*)$/)
+    return match[1].strip if match
+  end
+  raise "#{settings_path} 파일에 FLUTTER_ROOT 설정이 없습니다."
+end
+
+require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
+
+flutter_ios_podfile_setup
+
+target 'Runner' do
+  use_frameworks!
+
+  flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+  pod 'clicker_audio_engine', :path => '..'
+
+  target 'RunnerTests' do
+    inherit! :search_paths
+  end
+end
+
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    flutter_additional_ios_build_settings(target)
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '13.0'
+    end
+  end
+end

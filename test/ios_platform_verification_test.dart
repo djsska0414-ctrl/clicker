@@ -1,0 +1,202 @@
+import 'package:clicker/audio/audio_engine_adapter.dart';
+import 'package:clicker/audio/player_controller.dart';
+import 'package:clicker/data/models.dart';
+import 'package:clicker/data/repositories/clicker_repository.dart';
+import 'package:clicker/main.dart';
+import 'package:clicker/ui/screens/live_player_screen.dart';
+import 'package:clicker/ui/screens/preset_editor_screen.dart';
+import 'package:clicker/ui/screens/section_editor_screen.dart';
+import 'package:clicker/ui/screens/settings_screen.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+const _timeline = ['Intro', 'Verse', 'Pre', 'Chorus'];
+const _sections = [..._timeline, 'Bridge', 'Interlude', 'Outro', 'Solo', 'Section'];
+const _iPhone15 = ('iPhone 15', Size(390, 844), FakeViewPadding(top: 59, bottom: 34));
+const _phones = [
+  ('iPhone SE', Size(375, 667), FakeViewPadding(top: 20, bottom: 0)),
+  _iPhone15,
+  ('iPhone 15 Pro Max', Size(430, 932), FakeViewPadding(top: 59, bottom: 34)),
+];
+
+WidgetTesterCallback _onIos(WidgetTesterCallback verify) => (tester) {
+  debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+  void resetPlatform() => debugDefaultTargetPlatformOverride = null;
+  addTearDown(resetPlatform);
+  addTearDown(tester.view.reset);
+  // Flutter는 addTearDown을 실행하기 전에 플랫폼 설정을 검사한다.
+  return verify(tester).whenComplete(resetPlatform);
+};
+
+Future<(PlayerController, SimulatedAudioEngineAdapter)> _pumpApp(
+  WidgetTester tester,
+  Size size,
+  FakeViewPadding padding,
+) async {
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = size
+    ..viewPadding = padding
+    ..padding = padding;
+  final engine = SimulatedAudioEngineAdapter();
+  addTearDown(engine.dispose);
+  await tester.pumpWidget(
+    ClickerApp(
+      repository: InMemoryClickerRepository(seed: true),
+      engineAdapter: engine,
+      clock: () => tester.binding.clock.now().millisecondsSinceEpoch,
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (tester.widget<LivePlayerScreen>(find.byType(LivePlayerScreen)).controller, engine);
+}
+
+Future<void> _verifyViewports(WidgetTester tester) async {
+  final scroll = find.descendant(
+    of: find.byType(LivePlayerScreen),
+    matching: find.byType(SingleChildScrollView),
+  );
+  for (final (device, size, padding) in _phones) {
+    final (controller, _) = await _pumpApp(tester, size, padding);
+    expect(tester.takeException(), isNull, reason: device);
+    expect(find.text('자유 메트로놈'), findsOneWidget, reason: device);
+    expect(scroll, findsNothing, reason: device);
+
+    await tester.tap(find.text('공연 모드'));
+    await tester.pump();
+    // 이전 곡과 다음 곡을 모두 선택할 수 있도록 가운데 곡을 사용한다.
+    controller.move(1);
+    final id = controller.current!.id;
+    controller.saveSections(id, [
+      for (final name in _timeline) PresetSection(id: name, presetId: id, name: name),
+    ]);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull, reason: device);
+    expect(scroll, findsNothing, reason: device);
+    expect(controller.sections.map((s) => s.name), _timeline);
+    expect(find.text('섹션 편집'), findsOneWidget);
+    const controls = ['공연 모드', '분당 박자 수', '박자 설정', '이전 곡', '다음 곡', '탭', '재생'];
+    final safeArea = Rect.fromLTRB(0, padding.top, size.width, size.height - padding.bottom);
+    for (final label in controls) {
+      final control = find.text(label);
+      expect(control.hitTestable(), findsOneWidget, reason: '$device $label');
+      final rect = tester.getRect(control);
+      expect(rect.intersect(safeArea), rect, reason: '$device $label');
+    }
+  }
+}
+
+Future<void> _verifyFlow(WidgetTester tester) async {
+  const channel = MethodChannel('com.clicker/background_playback');
+  final messenger = tester.binding.defaultBinaryMessenger;
+  final calls = <MethodCall>[];
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    calls.add(call);
+    return null;
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+  void expectCall(String method, [Object? arguments]) {
+    expect(calls.single, isMethodCall(method, arguments: arguments));
+    calls.clear();
+  }
+
+  Future<void> tap(Finder target) async {
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  final (_, size, padding) = _iPhone15;
+  final (controller, engine) = await _pumpApp(tester, size, padding);
+  expectCall('setKeepScreenOn', {'enabled': true});
+  expect(find.text('자유 메트로놈'), findsOneWidget);
+
+  // 두 번 탭해 한 박을 500밀리초로 맞춘 뒤 새 곡으로 저장한다.
+  const beat = Duration(milliseconds: 500);
+  const title = '연습 곡';
+  await tester.tap(find.text('탭'));
+  await tester.pump(beat);
+  await tap(find.text('탭'));
+  await tap(find.text('공연 모드에 저장'));
+  await tester.enterText(find.byType(TextFormField), title);
+  await tap(find.text('저장'));
+  await tester.pump(const Duration(seconds: 5)); // 저장 알림이 재생 버튼을 가리지 않게 한다.
+  await tap(find.text('공연 모드'));
+  await tap(find.byTooltip('셋리스트 관리'));
+  await tap(find.text(title));
+  expect(controller.current!.title, title);
+
+  // 새 곡에서는 첫 섹션을 저장하면 버튼이 '섹션 편집'으로 바뀐다.
+  await tap(find.text('+ 섹션 추가'));
+  expect(find.byType(SectionEditorScreen), findsOneWidget);
+  expect(find.text('섹션 타임라인 편집'), findsOneWidget);
+  expect(find.text('저장').hitTestable(), findsOneWidget);
+  expect(find.byType(ActionChip), findsNWidgets(9));
+  for (final name in _sections) {
+    expect(find.widgetWithText(ActionChip, '+ $name'), findsOneWidget);
+  }
+  for (final name in ['Intro', 'Chorus']) {
+    await tap(find.text('+ $name'));
+    final reduce = find.byTooltip('한 마디 줄이기').last;
+    for (var bars = sectionDefaultBarsFor(name); bars > 1; bars--) {
+      await tester.tap(reduce);
+      await tester.pump();
+    }
+  }
+  expect(find.byTooltip('앞으로 이동'), findsNothing);
+  expect(find.byTooltip('뒤로 이동'), findsNothing);
+  await tap(find.text('저장'));
+  expect(controller.sections.map((s) => s.name), ['Intro', 'Chorus']);
+  await tap(find.text('섹션 편집'));
+  expect(find.byType(SectionEditorScreen), findsOneWidget);
+  expect(find.text('1마디'), findsNWidgets(2));
+  await tap(find.byType(BackButton));
+
+  expect(controller.current!.countInBars, 1);
+  await tester.tap(find.text('재생'));
+  await tester.pump();
+  expectCall('startService', {'title': title, 'bpm': 120.0});
+  expect(controller.beat!.isCountIn, isTrue);
+  expect(engine.triggeredCues, [readyCueIndex]);
+  expect(engine.triggeredVoices, isEmpty);
+  await tester.pump(beat * 3);
+  expect(engine.triggeredVoices, [2, 3, 4]);
+
+  // 인트로가 한 마디이므로 본곡 첫 박에 코러스를 예고한다.
+  await tester.pump(beat);
+  expect(controller.beat!.isCountIn, isFalse);
+  expect(controller.beat!.barNumber, 1);
+  expect(controller.currentSection?.name, 'Intro');
+  expect(engine.triggeredCues, [readyCueIndex, sectionCueIndexFor('Chorus')]);
+  expect(engine.triggeredVoices, [2, 3, 4]);
+  await tester.pump(beat * 3);
+  expect(engine.triggeredVoices, [2, 3, 4, 2, 3, 4]);
+
+  // iOS 잠금 화면에서 앱으로 보내는 정지 요청을 재현한다.
+  expect(controller.playing, isTrue);
+  final stop = channel.codec.encodeMethodCall(const MethodCall('onStopRequested'));
+  final response = messenger.handlePlatformMessage(channel.name, stop, null);
+  await tester.pump();
+  expect(channel.codec.decodeEnvelope((await response)!), isNull);
+  expectCall('stopService');
+  expect(controller.playing, isFalse);
+  expect(find.text('재생').hitTestable(), findsOneWidget);
+
+  await tap(find.byTooltip('프리셋 편집'));
+  expect(find.byType(PresetEditorScreen), findsOneWidget);
+  expect(find.text('패드 및 카운트인'), findsOneWidget);
+  expect(find.text('인트로 음원'), findsNothing);
+  await tap(find.byType(BackButton));
+  await tap(find.byTooltip('설정'));
+  expect(find.byType(SettingsScreen), findsOneWidget);
+  expect(find.text('기본 클릭 음색').hitTestable(), findsOneWidget);
+  expect(find.text('카운트 보이스팩').hitTestable(), findsOneWidget);
+  expect(tester.takeException(), isNull);
+}
+
+void main() {
+  testWidgets('아이폰 세 기종에서 기본 모드와 공연 모드가 안전 영역에 들어온다', _onIos(_verifyViewports));
+  testWidgets('iOS에서 곡 저장, 섹션 편집, 음성 안내, 잠금 화면 정지와 설정을 확인한다', _onIos(_verifyFlow));
+}
