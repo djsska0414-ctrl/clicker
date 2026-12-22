@@ -79,6 +79,18 @@ jobs:
             exit 1
           fi
 
+          # 실제 iPhone 시뮬레이터 실행 화면 스크린샷 캡처 및 Appetize.io용 Runner.zip 패키징
+          mkdir -p build/ios/sim-artifacts
+          xcrun simctl io "$udid" screenshot build/ios/sim-artifacts/ios_simulator_launch.png
+          (cd build/ios/iphonesimulator && zip -r ../sim-artifacts/Runner.zip Runner.app)
+
+      - name: Appetize.io용 시뮬레이터 Runner.zip 및 스크린샷 업로드
+        uses: actions/upload-artifact@v4
+        with:
+          name: CLICKER-iOS-v2.2.0-appetize-simulator
+          path: build/ios/sim-artifacts/
+          if-no-files-found: error
+
       - name: 서명 없는 iOS 릴리스 빌드 및 IPA 패키징
         run: |
           flutter build ios --release --no-codesign

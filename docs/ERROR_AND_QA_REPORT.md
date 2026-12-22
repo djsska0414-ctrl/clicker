@@ -16,7 +16,7 @@
 | **Flutter 정적 분석** | `flutter analyze` | ✅ **0 issues** | 컴파일 에러 0건, 경고 0건, info 0건 (`No issues found!`) |
 | **Flutter 단위·위젯 테스트** | `flutter test` (전체 7개 스위트, iOS 포함) | ✅ **55/55 통과** | DB(5) + 영구저장(5) + 탭 템포(4) + 섹션 엔진/정방향 카운트(14) + 라이브 플레이어(15) + 섹션 타임라인·드래그 전용 카드(10) + **iOS 3기종 SafeArea·E2E 검증(2)** |
 | **Android APK 실기기 빌드** | `flutter build apk --release` | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (64.7MB, 80개 오프라인 WAV 에셋 + C++17 정방향 카운트·Ready 카운트인 + Oboe + Foreground Service) |
-| **iOS 포팅 & macOS 자동 빌드** | `ios/` + `clicker_audio_engine.podspec` + `.github/workflows/ios-build.yml` | ⚠️ **로컬 검증 완료 / Xcode 빌드 CI 준비** | Windows 환경 제약으로 로컬 `.ipa` 컴파일 불가; CoreAudio 백엔드·`AppDelegate.swift`·19종 불투명 앱 아이콘·iOS SafeArea/E2E 테스트(55/55) 통과 및 Mac Xcode / GitHub Actions `macos-15` 빌드 파이프라인 완비 |
+| **iOS Release 빌드 & 시뮬레이터 검증** | GitHub Actions `macos-15` (`#50733453051`) | ✅ **전체 통과** | macOS Clang C++17 QA 7/7 + CocoaPods `clicker_audio_engine` 링크 + iPhone 시뮬레이터 실구동·크래시 0건 + **`CLICKER-iOS-v2.2.0-unsigned-ipa` (18.49 MB)** 생성 |
 
 ---
 
@@ -47,9 +47,9 @@
 | **ERR-05** | Info | Android 네이티브 QA | 로컬 PC Android SDK/NDK/JDK 미설치로 APK 빌드 미수행 | ✅ **해결됨** | OpenJDK 17 + Android CLI + SDK 36 + NDK 27.2 + CMake 3.22.1 구축 후 `flutter build apk --release` (57.6MB) 성공 (`v0.3.0`) |
 | **ERR-06** | Critical | Android 앱 기동 | `runApp()` 전 `await getAppDataDir` 데드락/예외 및 `PersistentClickerRepository._restore()`/`_commit()` 무보호로 일부 기기에서 앱 미실행 | ✅ **해결됨** | 동기 `runApp(_Bootstrapper)` 즉시 기동 + 1.2s 타임아웃 폴백 + `_restore()`/`.bak` 복구·`_commit()` `try-catch` 보호 + `version: 2.0.1+2` 상향 (`v2.0.1`, 41/41 테스트 통과) |
 | **ERR-07** | Critical | C++ FFI (`clicker_ffi.cpp`) | `clicker_engine_load_cue_pcm`, `trigger_cue`, `load_pad_pcm`, `set_pad_sustain_beats` 4개 함수가 `ClickerEngineHandle*`(이중 포인터)로 선언되어 Dart 단일 포인터 호출 시 `SIGSEGV` 크래시 (`adb logcat` 실기기 검증으로 원인 특정) | ✅ **해결됨** | C++ 헤더/구현 및 Dart FFI 바인딩 4개 함수 모두 단일 `ClickerEngineHandle`로 통일 (`v2.0.2+3`), 실기기 설치·실행(PID `3998`) 크래시 `0건` 검증 완료 |
-| **ERR-08** | Info | iOS 로컬 빌드 환경 | 현재 작업 OS가 Windows이므로 Apple Xcode/iOS SDK 부재로 로컬 `.ipa` 바이너리 컴파일 및 iOS 시뮬레이터 실행 불가 | ✅ **대안 완비** | CoreAudio(RemoteIO) 백엔드·로컬 Podspec(25개 심벌 `-Wl,-u` 보존)·`AppDelegate.swift`·iOS 3기종 SafeArea/E2E 테스트(55/55)를 완료하고 Mac Xcode 직접 빌드 및 GitHub Actions `macos-15` 자동 빌드·시뮬레이터 검증 파이프라인(`.github/workflows/ios-build.yml`) 구축 (`v2.2.0`) |
-| **ERR-09** | Medium | GitHub Actions CI (`flutter analyze`) | `subosito/flutter-action@v2` 버전 미고정으로 Flutter `3.50.3`이 설치되어 `package:flutter/material.dart` 신규 `deprecated_member_use` info 13건으로 CI 1차 실행(`#50731242947`) 중단 | ✅ **해결됨** | `.github/workflows/ios-build.yml`에 `flutter-version: '3.41.7'` 고정 및 `flutter analyze --no-fatal-infos` 적용 후 2차 실행 Step 5 통과 확인 |
-| **ERR-10** | Medium | C++ CMake (`CMakeLists.txt`) | macOS Clang 빌드(`#50732574949`)에서 `oboe_backend.cpp`의 CoreAudio(`AudioToolbox`) 심벌 링크 누락으로 `libclicker_audio_engine.dylib` 링크 실패 | ✅ **해결됨** | `native/audio_engine/CMakeLists.txt`에 `elseif(APPLE)` `AudioToolbox` 프레임워크 `PUBLIC` 링크 추가 후 재푸시 |
+| **ERR-08** | Info | iOS 로컬 빌드 환경 | 현재 작업 OS가 Windows이므로 Apple Xcode/iOS SDK 부재로 로컬 `.ipa` 바이너리 컴파일 및 iOS 시뮬레이터 실행 불가 | ✅ **해결됨** | GitHub Actions `macos-15` Xcode 자동 빌드(`#50733453051`)에서 C++ Clang QA 7/7, CocoaPods, iPhone 시뮬레이터 실구동(크래시 0건), 미서명 Release `.ipa` (`18.49 MB`) 빌드까지 전 단계 통과 완료 |
+| **ERR-09** | Medium | GitHub Actions CI (`flutter analyze`) | `subosito/flutter-action@v2` 버전 미고정으로 Flutter `3.50.3`이 설치되어 `package:flutter/material.dart` 신규 `deprecated_member_use` info 13건으로 CI 1차 실행(`#50731242947`) 중단 | ✅ **해결됨** | `.github/workflows/ios-build.yml`에 `flutter-version: '3.41.7'` 고정 및 `flutter analyze --no-fatal-infos` 적용 후 통과 확인 |
+| **ERR-10** | Medium | C++ CMake (`CMakeLists.txt`) | macOS Clang 빌드(`#50732574949`)에서 `oboe_backend.cpp`의 CoreAudio(`AudioToolbox`) 심벌 링크 누락으로 `libclicker_audio_engine.dylib` 링크 실패 | ✅ **해결됨** | `native/audio_engine/CMakeLists.txt`에 `elseif(APPLE)` `AudioToolbox` 프레임워크 `PUBLIC` 링크 추가 후 `#50733453051` 전 단계 통과 |
 
 ---
 
