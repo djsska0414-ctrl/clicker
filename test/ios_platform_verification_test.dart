@@ -57,10 +57,20 @@ Future<void> _verifyViewports(WidgetTester tester) async {
   final screen = find.byType(LivePlayerScreen);
   final scroll = find.descendant(of: screen, matching: find.byType(SingleChildScrollView));
   for (final (device, size, padding) in _phones) {
+    final safeArea = Rect.fromLTRB(0, padding.top, size.width, size.height - padding.bottom);
+    Rect expectSafe(Finder target) {
+      expect(target.hitTestable(), findsOneWidget, reason: device);
+      final rect = tester.getRect(target);
+      expect(rect.intersect(safeArea), rect, reason: '$device $target');
+      return rect;
+    }
+
     final (controller, _) = await _pumpApp(tester, size, padding);
     expect(tester.takeException(), isNull, reason: device);
     expect(find.text('자유 메트로놈'), findsOneWidget, reason: device);
     expect(scroll, findsNothing, reason: device);
+    expectSafe(find.text('4/4 · 기본 박'));
+    expectSafe(find.widgetWithText(TextButton, '박자 설정'));
 
     await tester.tap(find.text('공연 모드'));
     await tester.pump();
@@ -74,15 +84,54 @@ Future<void> _verifyViewports(WidgetTester tester) async {
     expect(tester.takeException(), isNull, reason: device);
     expect(scroll, findsNothing, reason: device);
     expect(controller.sections.map((s) => s.name), _timeline);
-    expect(find.text('섹션 편집'), findsOneWidget);
-    const controls = ['공연 모드', '분당 박자 수', '박자 설정', '이전 곡', '다음 곡', '탭', '재생'];
-    final safeArea = Rect.fromLTRB(0, padding.top, size.width, size.height - padding.bottom);
-    for (final label in controls) {
-      final control = find.text(label);
-      expect(control.hitTestable(), findsOneWidget, reason: '$device $label');
-      final rect = tester.getRect(control);
-      expect(rect.intersect(safeArea), rect, reason: '$device $label');
+    for (final label in ['공연 모드', '섹션 편집', '분당 박자 수', '-1', '+1', '탭', '재생']) {
+      expectSafe(find.text(label));
     }
+    expectSafe(find.widgetWithText(TextButton, '박자 설정'));
+    for (final (label, icon) in const [
+      ('이전 곡', Icons.skip_previous_rounded),
+      ('다음 곡', Icons.skip_next_rounded),
+    ]) {
+      final button = find.bySemanticsLabel(label);
+      expectSafe(button);
+      expect(find.descendant(of: button, matching: find.byIcon(icon)), findsOneWidget);
+      expect(find.text(label), findsNothing);
+    }
+
+    // 둘째 곡의 카운트인 한 마디가 끝난 뒤 본곡 첫 마디를 확인한다.
+    await tester.tap(find.text('재생'));
+    await tester.pump();
+    expect(tester.takeException(), isNull, reason: device);
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull, reason: device);
+    expect(controller.playing, isTrue, reason: device);
+    expect(controller.currentSection?.name, 'Intro', reason: device);
+    expect(scroll, findsNothing, reason: device);
+    for (final label in ['84', 'BPM', '6/8 · 기본 박', '정지']) {
+      expectSafe(find.text(label));
+    }
+    for (final label in ['분당 박자 수', '-1', '+1', '박자 설정', '탭']) {
+      expect(find.text(label), findsNothing, reason: device);
+    }
+
+    // 현재 섹션은 진행 막대가 있는 큰 카드로, 나머지는 아래 그리드에 표시한다.
+    final active = find.widgetWithText(InkWell, 'Intro');
+    final grid = find.byType(GridView);
+    final activeRect = expectSafe(active);
+    final progress = find.descendant(of: active, matching: find.byType(LinearProgressIndicator));
+    expect(progress, findsOneWidget, reason: device);
+    expect(activeRect.bottom, lessThanOrEqualTo(tester.getTopLeft(grid).dy), reason: device);
+    for (final name in _timeline.skip(1)) {
+      final card = find.descendant(of: grid, matching: find.widgetWithText(InkWell, name));
+      final cardRect = expectSafe(card);
+      expect(activeRect.height, greaterThan(cardRect.height), reason: '$device $name');
+    }
+
+    await tester.tap(find.text('정지'));
+    await tester.pumpAndSettle();
+    expect(controller.playing, isFalse, reason: device);
+    expectSafe(find.text('재생'));
+    expect(tester.takeException(), isNull, reason: device);
   }
 }
 
@@ -110,6 +159,9 @@ Future<void> _verifyFlow(WidgetTester tester) async {
   final (controller, engine) = await _pumpApp(tester, size, padding);
   expectCall('setKeepScreenOn', {'enabled': true});
   expect(find.text('자유 메트로놈'), findsOneWidget);
+  expect(find.text('112'), findsOneWidget);
+  await tap(find.text('+1'));
+  expect(find.text('113'), findsOneWidget);
 
   // 두 번 탭해 한 박을 500밀리초로 맞춘 뒤 새 곡으로 저장한다.
   const beat = Duration(milliseconds: 500);
@@ -117,6 +169,7 @@ Future<void> _verifyFlow(WidgetTester tester) async {
   await tester.tap(find.text('탭'));
   await tester.pump(beat);
   await tap(find.text('탭'));
+  expect(find.text('120'), findsOneWidget);
   await tap(find.text('공연 모드에 저장'));
   await tester.enterText(find.byType(TextFormField), title);
   await tap(find.text('저장'));
@@ -157,7 +210,9 @@ Future<void> _verifyFlow(WidgetTester tester) async {
   await tester.pump();
   expectCall('startService', {'title': title, 'bpm': 120.0});
   expect(controller.beat!.isCountIn, isTrue);
-  expect(engine.triggeredCues, [readyCueIndex]);
+  final introCue = sectionCueIndexFor('Intro');
+  expect(introCue, 0);
+  expect(engine.triggeredCues, [introCue]);
   expect(engine.triggeredVoices, isEmpty);
   await tester.pump(beat * 3);
   expect(engine.triggeredVoices, [2, 3, 4]);
@@ -167,7 +222,7 @@ Future<void> _verifyFlow(WidgetTester tester) async {
   expect(controller.beat!.isCountIn, isFalse);
   expect(controller.beat!.barNumber, 1);
   expect(controller.currentSection?.name, 'Intro');
-  expect(engine.triggeredCues, [readyCueIndex, sectionCueIndexFor('Chorus')]);
+  expect(engine.triggeredCues, [introCue, sectionCueIndexFor('Chorus')]);
   expect(engine.triggeredVoices, [2, 3, 4]);
   await tester.pump(beat * 3);
   expect(engine.triggeredVoices, [2, 3, 4, 2, 3, 4]);
@@ -184,13 +239,28 @@ Future<void> _verifyFlow(WidgetTester tester) async {
 
   await tap(find.byTooltip('프리셋 편집'));
   expect(find.byType(PresetEditorScreen), findsOneWidget);
-  expect(find.text('패드 및 카운트인').hitTestable(), findsOneWidget);
+  for (final heading in ['곡 정보', '카운트인', '섹션 타임라인', '패드']) {
+    expect(find.text(heading), findsOneWidget);
+  }
   expect(find.text('인트로 음원'), findsNothing);
+  expect(find.text('패드 및 카운트인'), findsNothing);
   await tap(find.byType(BackButton));
+
+  // 공연 모드에서는 새 프리셋 기본값을 숨기고 무대와 오디오 설정을 보여 준다.
+  await tap(find.byTooltip('설정'));
+  expect(find.byType(SettingsScreen), findsOneWidget);
+  expect(find.text('새 프리셋 기본값'), findsNothing);
+  expect(find.text('기본 클릭 음색'), findsNothing);
+  expect(find.text('무대 화면').hitTestable(), findsOneWidget);
+  expect(find.text('오디오').hitTestable(), findsOneWidget);
+  await tap(find.byType(BackButton));
+
+  await tap(find.text('기본'));
   await tap(find.byTooltip('설정'));
   expect(find.byType(SettingsScreen), findsOneWidget);
   expect(find.text('기본 클릭 음색').hitTestable(), findsOneWidget);
   expect(find.text('카운트 보이스팩').hitTestable(), findsOneWidget);
+  expect(find.text('기본 패드 음색'), findsNothing);
   expect(tester.takeException(), isNull);
 }
 

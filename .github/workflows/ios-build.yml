@@ -87,7 +87,7 @@ jobs:
       - name: Appetize.io용 시뮬레이터 Runner.zip 및 스크린샷 업로드
         uses: actions/upload-artifact@v4
         with:
-          name: CLICKER-iOS-v2.2.0-appetize-simulator
+          name: CLICKER-iOS-v2.3.0-appetize-simulator
           path: build/ios/sim-artifacts/
           if-no-files-found: error
 
@@ -97,11 +97,11 @@ jobs:
           mkdir -p build/ios/ipa/Payload
           cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
           cd build/ios/ipa
-          zip -r CLICKER-v2.2.0-unsigned.ipa Payload
+          zip -r CLICKER-v2.3.0-unsigned.ipa Payload
 
       - name: 서명 없는 IPA 업로드
         uses: actions/upload-artifact@v4
         with:
-          name: CLICKER-iOS-v2.2.0-unsigned-ipa
-          path: build/ios/ipa/CLICKER-v2.2.0-unsigned.ipa
+          name: CLICKER-iOS-v2.3.0-unsigned-ipa
+          path: build/ios/ipa/CLICKER-v2.3.0-unsigned.ipa
           if-no-files-found: error

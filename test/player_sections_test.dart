@@ -107,18 +107,19 @@ void main() {
     expect(player.sections, isEmpty);
   });
 
-  testWidgets('2/4박자에서 Ready와 Verse를 차례로 안내하고 곡 끝에서 멈춘다', (tester) async {
+  testWidgets('2/4박자에서 Intro와 Verse를 차례로 안내하고 곡 끝에서 멈춘다', (tester) async {
+    final introCue = sectionCueIndexFor('Intro');
     player.saveSections('a', [intro, verse]);
     player.toggleCountIn();
     await player.togglePlay();
     await tester.pump();
     expect(player.beat!.isCountIn, isTrue);
     expect(player.currentSection, isNull);
-    expect(engine.triggeredCues, [readyCueIndex]);
+    expect(engine.triggeredCues, [introCue]);
     expect(engine.triggeredVoices, isEmpty);
     await tester.pump(beat);
     expect(player.beat!.isCountIn, isTrue);
-    expect(engine.triggeredCues, [readyCueIndex]);
+    expect(engine.triggeredCues, [introCue]);
     expect(engine.triggeredVoices, [2]);
 
     await tester.pump(beat);
@@ -126,12 +127,12 @@ void main() {
     expect(player.currentSectionBar, 1);
     expect(player.remainingBarsInSection, 1);
     await tester.pump(beat);
-    expect(engine.triggeredCues, [readyCueIndex]);
+    expect(engine.triggeredCues, [introCue]);
     expect(engine.triggeredVoices, [2]);
     await tester.pump(beat);
     expect(player.currentSectionBar, 2);
     expect(player.remainingBarsInSection, 0);
-    expect(engine.triggeredCues, [readyCueIndex, 1]);
+    expect(engine.triggeredCues, [introCue, 1]);
     expect(engine.triggeredVoices, [2]);
     await tester.pump(beat);
     expect(engine.triggeredVoices, [2, 2]);
@@ -142,7 +143,7 @@ void main() {
     await tester.pump(bar);
     expect(player.playing, isFalse);
     expect(player.currentSectionIndex, isNull);
-    expect(engine.triggeredCues, [readyCueIndex, 1]);
+    expect(engine.triggeredCues, [introCue, 1]);
     expect(engine.triggeredVoices, [2, 2]);
   });
 
@@ -174,16 +175,26 @@ void main() {
     expect(player.beat!.isCountIn, isFalse);
   }
 
-  testWidgets('4/4박자 Intro 앞 한 마디 카운트인에 Ready와 2, 3, 4를 안내한다', (tester) async {
+  testWidgets('4/4박자 한 마디 카운트인에 Intro와 2, 3, 4를 안내한다', (tester) async {
     prepareCountIn();
     await player.togglePlay();
     await tester.pump();
-    await checkFinalCountInBar(tester, readyCueIndex);
+    await checkFinalCountInBar(tester, sectionCueIndexFor('Intro'));
     expect(player.currentSection?.name, 'Intro');
     player.stop();
   });
 
-  testWidgets('4/4박자 두 마디 카운트인 중 둘째 마디에만 Ready와 2, 3, 4가 나온다', (tester) async {
+  testWidgets('4/4박자에서 Verse로 시작하면 카운트인에 Verse와 2, 3, 4를 안내한다', (tester) async {
+    prepareCountIn();
+    player.saveSections('a', [verse, chorus]);
+    await player.togglePlay();
+    await tester.pump();
+    await checkFinalCountInBar(tester, sectionCueIndexFor('Verse'));
+    expect(player.currentSection?.name, 'Verse');
+    player.stop();
+  });
+
+  testWidgets('4/4박자 두 마디 카운트인 중 둘째 마디에만 Intro와 2, 3, 4가 나온다', (tester) async {
     prepareCountIn(bars: 2);
     await player.togglePlay();
     await tester.pump();
@@ -195,7 +206,7 @@ void main() {
 
     await tester.pump(beat);
     expect(player.beat!.barNumber, 2);
-    await checkFinalCountInBar(tester, readyCueIndex);
+    await checkFinalCountInBar(tester, sectionCueIndexFor('Intro'));
     expect(player.currentSection?.name, 'Intro');
     player.stop();
   });

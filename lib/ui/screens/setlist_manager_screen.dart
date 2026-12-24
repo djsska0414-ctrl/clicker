@@ -1,3 +1,6 @@
+import 'dart:math' show max, min;
+
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 
 import '../../audio/audio_engine_adapter.dart';
@@ -57,9 +60,14 @@ class _SetlistManagerScreenState extends State<SetlistManagerScreen> {
   Future<void> edit([Preset? preset]) async {
     if(listId==null) await addList();
     if(!mounted || listId==null) return;
-    final draft=preset ?? Preset(id:'song-${DateTime.now().microsecondsSinceEpoch}',setlistId:listId!,
-      title:'',sortOrder:(songs.lastOrNull?.sortOrder ?? -1) + 1,sound:SettingsScreen.settingsFor(db).defaultSound,
-      padEnabled:SettingsScreen.defaultPadEnabledFor(db));
+    final draft = preset ?? Preset(
+      id: 'song-${DateTime.now().microsecondsSinceEpoch}',
+      setlistId: listId!,
+      title: '',
+      sortOrder: (songs.lastOrNull?.sortOrder ?? -1) + 1,
+      sound: SettingsScreen.settingsFor(db).defaultSound,
+      padEnabled: false,
+    );
     await Navigator.push<Preset>(context,MaterialPageRoute(builder:(_)=>PresetEditorScreen(
       preset:draft,repository:db,engine:widget.engine)));
     if(mounted) setState((){});
@@ -94,7 +102,7 @@ class _SetlistManagerScreenState extends State<SetlistManagerScreen> {
 
   Widget _songCard(Preset song, int index) {
     final active = song.id == widget.selected?.id;
-    final tempo = song.bpm.toStringAsFixed(song.bpm % 1 == 0 ? 0 : 1);
+    final tempo = '${song.bpm.round()}';
     return Card(
       key: ValueKey(song.id),
       margin: const EdgeInsets.only(bottom: 10),
@@ -195,20 +203,9 @@ class _SetlistManagerScreenState extends State<SetlistManagerScreen> {
             padding: const EdgeInsets.all(16),
             child: Row(children: [
               Expanded(
-                child: DropdownButtonFormField<String>(
-                  key: ValueKey(listId),
-                  initialValue: listId,
-                  isExpanded: true,
-                  dropdownColor: _raised,
-                  borderRadius: BorderRadius.circular(12),
-                  decoration: const InputDecoration(labelText: '셋리스트'),
-                  items: [
-                    for (final list in db.setlists)
-                      DropdownMenuItem(
-                        value: list.id,
-                        child: Text(list.name, overflow: TextOverflow.ellipsis),
-                      ),
-                  ],
+                child: _DownwardSetlistDropdown(
+                  setlists: db.setlists,
+                  selectedId: listId,
                   onChanged: (v) => setState(() => listId = v),
                 ),
               ),
@@ -257,6 +254,168 @@ class _SetlistManagerScreenState extends State<SetlistManagerScreen> {
             ),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+class _DownwardSetlistDropdown extends StatefulWidget {
+  const _DownwardSetlistDropdown({
+    required this.setlists,
+    required this.selectedId,
+    required this.onChanged,
+  });
+
+  final List<Setlist> setlists;
+  final String? selectedId;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_DownwardSetlistDropdown> createState() => _DownwardSetlistDropdownState();
+}
+
+class _DownwardSetlistDropdownState extends State<_DownwardSetlistDropdown> {
+  static const _itemHeight = 48.0;
+  static const _maxHeight = 4 * _itemHeight;
+  static const _offset = Offset(0, 4);
+
+  final _link = LayerLink();
+  LocalHistoryEntry? _menu;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.isCurrentOf(context) == false) _closeMenu();
+  }
+
+  @override
+  void dispose() {
+    _closeMenu();
+    super.dispose();
+  }
+
+  void _closeMenu() => _menu?.remove();
+
+  void _openMenu(int selectedIndex) {
+    final route = ModalRoute.of(context);
+    if (_menu != null || route == null || !route.isCurrent) return;
+
+    final overlay = Overlay.of(context);
+    final field = context.findRenderObject()! as RenderBox;
+    final width = field.size.width;
+    final bottom = field.localToGlobal(Offset(0, field.size.height)).dy;
+    final screen = MediaQuery.of(overlay.context);
+    final available = screen.size.height - screen.padding.bottom - bottom - _offset.dy;
+    final totalHeight = widget.setlists.length * _itemHeight;
+    final height = min(available, min(totalHeight, _maxHeight));
+    if (height <= 0) return;
+
+    // 메뉴 위치는 고정하고 선택한 항목이 보이도록 목록만 스크롤한다.
+    final controller = ScrollController(
+      initialScrollOffset: max(0.0, (selectedIndex + 1) * _itemHeight - height),
+      keepScrollOffset: false,
+    );
+    final entry = OverlayEntry(
+      builder: (context) => Stack(
+        children: [
+          Positioned.fill(
+            child: ModalBarrier(
+              onDismiss: _closeMenu,
+              semanticsLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+            ),
+          ),
+          CompositedTransformFollower(
+            link: _link,
+            showWhenUnlinked: false,
+            targetAnchor: Alignment.bottomLeft,
+            followerAnchor: Alignment.topLeft,
+            offset: _offset,
+            child: SizedBox(
+              width: width,
+              height: height,
+              child: _menuList(context, controller),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    // 뒤로 가기와 바깥 터치, 화면 이탈 시 같은 경로로 메뉴를 정리한다.
+    _menu = LocalHistoryEntry(
+      impliesAppBarDismissal: false,
+      onRemove: () {
+        _menu = null;
+        entry.remove();
+        entry.dispose();
+        controller.dispose();
+      },
+    );
+    route.addLocalHistoryEntry(_menu!);
+    overlay.insert(entry);
+  }
+
+  Widget _menuList(BuildContext context, ScrollController controller) {
+    final behavior = ScrollConfiguration.of(context);
+    return Material(
+      color: _raised,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: const BorderSide(color: _line),
+      ),
+      child: ScrollConfiguration(
+        behavior: behavior.copyWith(
+          dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+        ),
+        child: ListView.builder(
+          controller: controller,
+          padding: EdgeInsets.zero,
+          itemExtent: _itemHeight,
+          itemCount: widget.setlists.length,
+          itemBuilder: (context, index) {
+            final list = widget.setlists[index];
+            final selected = list.id == widget.selectedId;
+            return ListTile(
+              minTileHeight: _itemHeight,
+              selected: selected,
+              selectedColor: StageTheme.roseRed,
+              selectedTileColor: StageTheme.roseRed.withAlpha(24),
+              textColor: StageTheme.text,
+              title: Text(list.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+              trailing: selected ? const Icon(Icons.check_rounded, size: 20) : null,
+              onTap: () {
+                _closeMenu();
+                widget.onChanged(list.id);
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final index = widget.setlists.indexWhere((list) => list.id == widget.selectedId);
+    return CompositedTransformTarget(
+      link: _link,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: widget.setlists.isEmpty ? null : () => _openMenu(index),
+        child: InputDecorator(
+          decoration: const InputDecoration(
+            labelText: '셋리스트',
+            filled: true,
+            fillColor: StageTheme.card,
+            suffixIcon: Icon(Icons.expand_more_rounded, color: StageTheme.mutedText),
+          ),
+          child: Text(
+            index < 0 ? '셋리스트 없음' : widget.setlists[index].name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: index < 0 ? StageTheme.mutedText : StageTheme.text),
+          ),
+        ),
       ),
     );
   }

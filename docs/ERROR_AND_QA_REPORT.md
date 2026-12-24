@@ -1,7 +1,7 @@
 # Clicker 프로젝트 QA 검증 및 에러 리포트
 
-- **작성 일시**: 2026-12-21
-- **버전**: `v2.2.0` (iOS 완전 포팅: C++17 CoreAudio RemoteIO 백엔드 + CocoaPods + `AppDelegate.swift` + iOS 3기종 SafeArea/E2E 검증 + GitHub Actions `macos-15` Xcode 자동 빌드)
+- **작성 일시**: 2026-12-25
+- **버전**: `v2.3.0` (Android & iOS 공통: 정수 BPM 전용 + 첫 섹션 카운트인 보이스 + 공연모드 재생 포커스 UI/동적 1~2줄 스크롤 섹션 + 하향 4개 스크롤 셋리스트 드롭다운 + 프리셋 편집 컴팩트 개편 + 모드별 설정 분기)
 - **기준 기획서**: [개발요구문서 v1.3 (Google Docs)](https://docs.google.com/document/d/1K8z3d40AaZ2i9990e7SUkpb7kvw0j4ZUSYSMt0QIDV4/edit?tab=t.0) / [SPEC_DB_AND_AUDIO_ENGINE.md](./SPEC_DB_AND_AUDIO_ENGINE.md)
 - **검증 환경**: Windows 11 (x86_64), WinLibs GCC 16.2.0 + CMake + Ninja, Flutter/Dart SDK
 
@@ -14,9 +14,9 @@
 | **C++17 엔진 빌드** | `cmake --build native/audio_engine/build` | ✅ **통과** | `clicker_audio_engine.dll`, `libclicker_audio_engine_static.a`, `clicker_engine_tests.exe` 경고/에러 0건 |
 | **C++17 오디오 QA 스위트** | `clicker_engine_tests.exe` (7개 항목) | ✅ **7/7 통과** | Zero-Drift 0.000ms, 지터 σ 0.0093ms, 클리핑 0건, 128 BPM 추정 오차 0.000 BPM |
 | **Flutter 정적 분석** | `flutter analyze` | ✅ **0 issues** | 컴파일 에러 0건, 경고 0건, info 0건 (`No issues found!`) |
-| **Flutter 단위·위젯 테스트** | `flutter test` (전체 7개 스위트, iOS 포함) | ✅ **55/55 통과** | DB(5) + 영구저장(5) + 탭 템포(4) + 섹션 엔진/정방향 카운트(14) + 라이브 플레이어(15) + 섹션 타임라인·드래그 전용 카드(10) + **iOS 3기종 SafeArea·E2E 검증(2)** |
-| **Android APK 실기기 빌드** | `flutter build apk --release` | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (64.7MB, 80개 오프라인 WAV 에셋 + C++17 정방향 카운트·Ready 카운트인 + Oboe + Foreground Service) |
-| **iOS Release 빌드 & 시뮬레이터 검증** | GitHub Actions `macos-15` (`#50733453051`) | ✅ **전체 통과** | macOS Clang C++17 QA 7/7 + CocoaPods `clicker_audio_engine` 링크 + iPhone 시뮬레이터 실구동·크래시 0건 + **`CLICKER-iOS-v2.2.0-unsigned-ipa` (18.49 MB)** 생성 |
+| **Flutter 단위·위젯 테스트** | `flutter test` (전체 7개 스위트, Android & iOS) | ✅ **60/60 통과** | DB(5) + 영구저장(5) + 탭 템포 정수(4) + 섹션 엔진/첫 섹션 카운트인(15) + 라이브 플레이어/하향 드롭다운(16) + 섹션 타임라인/재생 포커스·프리셋 통합 시트(13) + iOS 3기종 SafeArea·재생·E2E(2) |
+| **Android APK 실기기 빌드** | `flutter build apk --release` (`v2.3.0+8`) | ✅ **빌드 성공** | `build/app/outputs/flutter-apk/app-release.apk` (동일 패키지 ID·서명키 유지로 덮어쓰기 업데이트 시 기존 프리셋 100% 보존) |
+| **iOS Release 빌드 & 시뮬레이터 검증** | GitHub Actions `macos-15-intel` (`v2.3.0+8`) | 🔄 **자동 빌드 연동** | `CLICKER-iOS-v2.3.0-unsigned-ipa` + `CLICKER-iOS-v2.3.0-appetize-simulator` (`Runner.zip` + 시뮬레이터 캡처) |
 
 ---
 
@@ -55,6 +55,14 @@
 
 ## 4. 버전 관리 이력
 
+- **`v2.3.0` (Android & iOS 공통 — 무대 라이브 포커스 UI, 정수 BPM, 첫 섹션 보이스, 프리셋·셋리스트·설정 개편)**:
+  - 카운트인 첫 번째 섹션 시작 보이스를 `Ready`에서 **첫 번째 섹션 단어**(`Intro`, `Verse` 등 + `2-3-4` / 5박 이상 `1-2-3-4`)로 변경
+  - 소수점 BPM 전면 삭제(정수 전용, `-1`/`+1` 2버튼, Android/iOS 잠금화면·알림바 정수 포맷)
+  - 공연모드 재생 중 라이브 포커스 뷰: 축소 BPM 상단 이동, 대형 현재 섹션 카드(유일한 강한 포인트) + 남은 섹션 2열 세로 드래그 그리드(3개 이하 1줄 / 3개 이상 2줄, 다음 섹션만 약한 포인트, 나머지 무포인트), 재생 중 `-1`/`+1`/`박자 설정`/`탭` 숨김 및 전체 폭 `■ 정지` 버튼
+  - 이전/다음 곡 텍스트 제거 및 큰 고대비 아이콘 교체, 박자/세분박 텍스트화 및 텍스트 `박자 설정`, 셋리스트 하향 전용 4개 스크롤 드롭다운
+  - 글로벌 설정에서 `기본 패드 음색` 삭제(패드 기본 OFF 고정) 및 공연모드 진입 시 `새 프리셋 기본값` 숨김
+  - 프리셋 편집 컴팩트 개편: `곡 정보`(빠르기·박자·세분박 통합 행 + 세부 시트) → `카운트인` 카드 분리 → `섹션 타임라인` → `패드`
+  - C++17 QA 7/7, `flutter analyze` 0 issues, `flutter test` 60/60 통과
 - **`v2.2.0` (iOS 완전 포팅 & Mac Xcode / GitHub Actions macOS 자동 빌드 파이프라인)**:
   - Flutter `ios/` 스캐폴딩 생성, `CLICKER` 브랜딩, `UIBackgroundModes: audio`, 다크 OLED `LaunchScreen.storyboard`, 시안 E 불투명 RGB `AppIcon.appiconset` 19종 적용
   - C++17 엔진 iOS **CoreAudio `AudioUnit` (`RemoteIO`)** 48kHz Float32 스테레오 백엔드 구현(`oboe_backend.cpp`), `audio_engine_adapter.dart` iOS 실시간 백엔드 활성화, 로컬 CocoaPods `clicker_audio_engine.podspec`(25개 C ABI 심벌 `-Wl,-u` 강제 보존) 및 `ios/Podfile` 연동

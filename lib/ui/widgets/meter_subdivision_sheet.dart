@@ -1,16 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../data/models.dart';
+import '../../domain/tap_tempo_calculator.dart';
 import '../../theme/stage_theme.dart';
 
 const _line = Color(0xFF262932);
 const _raised = Color(0xFF17191F);
 
 class MeterSubdivisionSheet extends StatefulWidget {
-  const MeterSubdivisionSheet({super.key, required this.preset});
-  final Preset preset;
+  const MeterSubdivisionSheet({
+    super.key,
+    required this.preset,
+    this.showTempo = false,
+  });
 
-  static Future<Preset?> show(BuildContext context, Preset preset) =>
+  final Preset preset;
+  final bool showTempo;
+
+  static Future<Preset?> show(
+    BuildContext context,
+    Preset preset, {
+    bool showTempo = false,
+  }) =>
       showModalBottomSheet<Preset>(
         context: context,
         isScrollControlled: true,
@@ -22,7 +34,10 @@ class MeterSubdivisionSheet extends StatefulWidget {
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           side: BorderSide(color: _line, width: 1),
         ),
-        builder: (_) => MeterSubdivisionSheet(preset: preset),
+        builder: (_) => MeterSubdivisionSheet(
+          preset: preset,
+          showTempo: showTempo,
+        ),
       );
 
   @override
@@ -31,11 +46,106 @@ class MeterSubdivisionSheet extends StatefulWidget {
 
 class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
   late Preset draft = widget.preset;
+  TextEditingController? _tempoController;
   static const labels = ['무음', '약', '중', '강'];
 
   // 분자를 잠시 줄였다가 늘려도 편집 중이던 뒷박의 강세를 보존한다.
   late final levels = List<int>.generate(16, (i) =>
       i < widget.preset.accents.length ? widget.preset.accents[i] : 1);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.showTempo) {
+      draft = draft.copyWith(bpm: TapTempoCalculator.normalizeBpm(draft.bpm));
+      _tempoController = TextEditingController(text: '${draft.bpm.round()}');
+    }
+  }
+
+  @override
+  void dispose() {
+    _tempoController?.dispose();
+    super.dispose();
+  }
+
+  void _syncTempoField({bool selectAll = false}) {
+    final text = '${draft.bpm.round()}';
+    _tempoController?.value = TextEditingValue(
+      text: text,
+      selection: TextSelection(
+        baseOffset: selectAll ? 0 : text.length,
+        extentOffset: text.length,
+      ),
+    );
+  }
+
+  void _onTempoChanged(String text) {
+    final value = int.tryParse(text);
+    if (value == null) return;
+    final bpm = TapTempoCalculator.normalizeBpm(value.toDouble());
+    setState(() => draft = draft.copyWith(bpm: bpm));
+
+    // 120을 입력할 때 1이나 12가 곧바로 20으로 바뀌지 않도록 한다.
+    if (text.length >= 3 && text != '${bpm.round()}') _syncTempoField();
+  }
+
+  Widget _tempoStep(int delta) {
+    final next = TapTempoCalculator.normalizeBpm(draft.bpm + delta);
+    return Expanded(
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: _raised,
+          minimumSize: const Size(0, 48),
+          padding: EdgeInsets.zero,
+        ),
+        onPressed: next == draft.bpm
+            ? null
+            : () {
+                setState(() => draft = draft.copyWith(bpm: next));
+                _syncTempoField();
+              },
+        child: Text(delta > 0 ? '+$delta' : '$delta'),
+      ),
+    );
+  }
+
+  Widget _tempoControls() {
+    return Row(
+      spacing: 6,
+      children: [
+        _tempoStep(-5),
+        _tempoStep(-1),
+        Expanded(
+          flex: 2,
+          child: Focus(
+            canRequestFocus: false,
+            onFocusChange: (focused) => _syncTempoField(selectAll: focused),
+            child: TextFormField(
+              controller: _tempoController,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                color: StageTheme.accentWhite,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+              decoration: const InputDecoration(
+                labelText: 'BPM',
+                contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+              ),
+              onTapOutside: (_) => FocusScope.of(context).unfocus(),
+              onChanged: _onTempoChanged,
+            ),
+          ),
+        ),
+        _tempoStep(1),
+        _tempoStep(5),
+      ],
+    );
+  }
 
   Widget number(String label, int value, List<int> choices, ValueChanged<int> changed) {
     return Expanded(
@@ -139,6 +249,9 @@ class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
     final heading = theme.titleMedium?.copyWith(fontWeight: FontWeight.w700);
     return SafeArea(
       top: false,
+      minimum: widget.showTempo
+          ? EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom)
+          : EdgeInsets.zero,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .86),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -146,8 +259,23 @@ class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('박자와 세분박', style: theme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text(
+                  widget.showTempo ? '빠르기 · 박자와 세분박' : '박자와 세분박',
+                  style: theme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 24),
+                if (widget.showTempo) ...[
+                  Row(children: [
+                    Expanded(child: Text('빠르기', style: heading)),
+                    Text(
+                      '20~300 BPM',
+                      style: theme.bodySmall?.copyWith(color: StageTheme.mutedText),
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  _tempoControls(),
+                  const SizedBox(height: 24),
+                ],
                 Row(children: [
                   number('분자', draft.numerator, List.generate(16, (i) => i + 1), (n) {
                     draft = draft.copyWith(numerator: n, accents: levels.sublist(0, n));
@@ -202,7 +330,14 @@ class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
                   backgroundColor: const Color(0xFFFFFFFF),
                   foregroundColor: StageTheme.background,
                 ),
-                onPressed: () => Navigator.pop(context, draft),
+                onPressed: () => Navigator.pop(
+                  context,
+                  widget.showTempo
+                      ? draft.copyWith(
+                          bpm: TapTempoCalculator.normalizeBpm(draft.bpm),
+                        )
+                      : draft,
+                ),
                 child: const Text('적용'),
               ),
             ),

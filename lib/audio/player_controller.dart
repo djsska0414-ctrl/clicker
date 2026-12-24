@@ -197,8 +197,9 @@ class PlayerController extends ChangeNotifier {
       return -1;
     }
     final startIndex = queuedSectionIndex ?? currentSectionIndex ?? 0;
-    if (startIndex <= 0 || startIndex >= sections.length) return readyCueIndex;
-    return sectionCueIndexFor(sections[startIndex].label);
+    final index =
+        (startIndex < 0 || startIndex >= sections.length) ? 0 : startIndex;
+    return sectionCueIndexFor(sections[index].label);
   }
 
   void _triggerSectionCue(PresetSection target) {
@@ -451,7 +452,7 @@ class PlayerController extends ChangeNotifier {
 
   void adjustBpmByDial(int delta) {
     final song = current;
-    if (song != null) changeBpm((song.bpm.round() + delta).toDouble());
+    if (song != null) changeBpm(song.bpm + delta);
   }
 
   void changeBpm(double bpm) {

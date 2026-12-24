@@ -11,6 +11,7 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
+import kotlin.math.roundToInt
 
 class ClickerPlaybackService : Service() {
     companion object {
@@ -85,7 +86,7 @@ class ClickerPlaybackService : Service() {
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             pendingFlags
         )
-        val tempo = bpm.toString().removeSuffix(".0")
+        val tempo = bpm.roundToInt()
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle(title)

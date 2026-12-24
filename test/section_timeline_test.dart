@@ -132,12 +132,12 @@ void main() {
     await tester.pump();
     expect(player.beat!.isCountIn, isTrue);
     expect(player.currentSectionIndex, isNull);
-    expect(engine.triggeredCues, [readyCueIndex]);
+    expect(engine.triggeredCues, [sectionCueIndexFor('Intro')]);
     expect(engine.triggeredVoices, isEmpty);
     await tester.pump(_beat * 3);
     expect(player.beat!.isCountIn, isTrue);
     expect(player.currentSectionIndex, isNull);
-    expect(engine.triggeredCues, [readyCueIndex]);
+    expect(engine.triggeredCues, [sectionCueIndexFor('Intro')]);
     expect(engine.triggeredVoices, [2, 3, 4]);
 
     void check(int bar, int beat, int index, int sectionBar, int remaining) {
@@ -323,8 +323,10 @@ void main() {
         find.text('공연 모드'),
         find.widgetWithText(InkWell, 'Intro'),
         find.text('분당 박자 수'),
-        find.text('이전 곡'),
-        find.text('다음 곡'),
+        find.text('120'),
+        find.text('4/4 · 기본 박'),
+        find.bySemanticsLabel('이전 곡'),
+        find.bySemanticsLabel('다음 곡'),
         find.text('탭'),
         find.text('재생'),
       ]) {
@@ -335,20 +337,41 @@ void main() {
     });
   }
 
-  testWidgets('프리셋 편집에는 인트로 음원 삽입 없이 패드 및 카운트인이 표시된다', (tester) async {
+  testWidgets('프리셋 편집 카드 순서를 확인하고 박자 설정에서 정수 BPM을 적용한다', (tester) async {
     final player = _player(InMemoryClickerRepository());
     await _showPlayer(tester, player);
     await tester.tap(find.byTooltip('프리셋 편집'));
     await tester.pumpAndSettle();
     expect(find.byType(PresetEditorScreen), findsOneWidget);
-    final opening = find.text('패드 및 카운트인');
-    expect(opening, findsOneWidget);
-    await tester.ensureVisible(opening);
-    await tester.pumpAndSettle();
-    expect(opening.hitTestable(), findsOneWidget);
-    for (final label in ['인트로 음원', 'WAV 파일 경로', '자동 BPM 분석']) {
+    const titles = ['곡 정보', '카운트인', '섹션 타임라인', '패드'];
+    final cards = find.byType(Card);
+    expect(cards, findsNWidgets(titles.length));
+    for (final (index, title) in titles.indexed) {
+      expect(
+        find.descendant(of: cards.at(index), matching: find.text(title)),
+        findsOneWidget,
+      );
+    }
+    for (final label in ['인트로 음원', '패드 및 카운트인', 'WAV 파일 경로', '자동 BPM 분석']) {
       expect(find.text(label), findsNothing);
     }
+
+    final row = find.widgetWithText(ElevatedButton, '빠르기 · 박자 · 세분박');
+    for (final label in ['120 BPM', '4/4 · 기본 박']) {
+      expect(
+        find.descendant(of: row, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('빠르기 · 박자와 세분박'), findsOneWidget);
+    await tester.tap(find.text('+1'));
+    await tester.pump();
+    expect(find.text('121'), findsOneWidget);
+    await tester.tap(find.text('적용'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(ElevatedButton, '121 BPM'), findsOneWidget);
   });
 
   testWidgets('좁은 화면에서도 헤더가 한 줄이고 잠금 중에는 섹션 선택이 바뀌지 않는다', (tester) async {
@@ -374,13 +397,36 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('카드를 누르면 다음 마디에 점프하고 현재 섹션은 한 번만 반복한다', (tester) async {
+  for (final count in [3, 6]) {
+    testWidgets('섹션이 $count개일 때 재생 중 남은 카드 수에 맞춰 행 수가 바뀐다', (tester) async {
+      final player = _player(InMemoryClickerRepository())
+        ..saveSections('a', _sections(List.filled(count, 4)));
+      await _showPlayer(tester, player);
+      await player.togglePlay();
+      await tester.pump();
+
+      final grid = find.byType(GridView);
+      final cards = find.descendant(of: grid, matching: find.byType(InkWell));
+      expect(tester.getSize(grid).height, count == 3 ? 62 : 126);
+      expect(cards.hitTestable(), findsNWidgets(count == 3 ? 2 : 4));
+      if (count == 6) {
+        // 화면 밖에 미리 생성된 카드도 있으므로 실제로 누를 수 있는지 확인한다.
+        final last = find.text('Interlude').hitTestable();
+        expect(last, findsNothing);
+        await tester.drag(grid, const Offset(0, -90));
+        await tester.pump();
+        expect(last, findsOneWidget);
+      }
+      player.stop();
+    });
+  }
+
+  testWidgets('재생 중 다음 마디에 선택한 섹션으로 점프하고 현재 섹션은 한 번만 반복한다', (tester) async {
+    const size = Size(360, 800);
+    _setPhoneSize(tester, size);
     final player = _player(InMemoryClickerRepository())
       ..saveSections('a', _sections([4, 2, 2, 3, 2]));
     await _showPlayer(tester, player);
-    final card = find.widgetWithText(InkWell, 'Chorus');
-    expect(tester.getSize(card).height, 72);
-    expect(tester.getSize(card).width, greaterThanOrEqualTo(116));
     final haptics = <Object?>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
@@ -393,22 +439,61 @@ void main() {
     );
     await player.togglePlay();
     await tester.pump();
-    await tester.tap(card);
+    for (final label in ['-1', '+1', '박자 설정', '탭']) {
+      expect(find.text(label), findsNothing);
+    }
+    final stop = find.widgetWithText(FilledButton, '정지');
+    expect(tester.getSize(stop).width, size.width - 2 * 14);
+    expect(tester.widget<Text>(find.text('120')).style!.fontSize, 32);
+    expect(
+      tester.getBottomLeft(find.text('BPM')).dy,
+      lessThan(tester.getTopLeft(find.byKey(const ValueKey('beat-1'))).dy),
+    );
+
+    Finder card(String label) => find.widgetWithText(InkWell, label);
+    final intro = card('Intro');
+    final active = tester.getRect(intro);
+    final grid = tester.getRect(find.byType(GridView));
+    final verse = tester.getRect(card('Verse'));
+    expect(active.bottom, lessThan(grid.top));
+    expect(active.width, grid.width);
+    expect(active.height, greaterThan(verse.height));
+    final highlight = find.ancestor(of: intro, matching: find.byType(Material));
+    expect(
+      tester.widget<Material>(highlight.first).color,
+      StageTheme.signalRed.withAlpha(32),
+    );
+    final bar = find.descendant(
+      of: intro,
+      matching: find.byType(LinearProgressIndicator),
+    );
+    expect(tester.widget<LinearProgressIndicator>(bar).value, 1 / 4);
+    expect(verse.topLeft, grid.topLeft);
+    expect(tester.getTopRight(card('Pre')), grid.topRight);
+    expect(tester.getBottomLeft(card('Chorus')), grid.bottomLeft);
+    expect(tester.getBottomRight(card('Bridge')), grid.bottomRight);
+
+    await tester.tap(card('Chorus'));
     await tester.pump();
     expect(player.queuedSectionIndex, 3);
-    expect(find.text('다음 마디 이동'), findsOneWidget);
+    expect(
+      find.descendant(of: card('Chorus'), matching: find.text('이동 예약')),
+      findsOneWidget,
+    );
+    expect(find.text('다음: Chorus · 1마디 남음'), findsOneWidget);
     await tester.pump(_beat * 3);
     expect(player.currentSectionIndex, 0);
     await tester.pump(_beat);
     expect(player.currentSectionIndex, 3);
     expect(player.currentSectionBar, 1);
     expect(player.queuedSectionIndex, isNull);
-    expect(find.text('다음 마디 이동'), findsNothing);
+    expect(find.text('이동 예약'), findsNothing);
     expect(find.text('1 / 3 마디'), findsOneWidget);
+    expect(tester.getSize(find.byType(GridView)).height, 62);
 
     await tester.pump(_bar);
     expect(player.currentSectionBar, 2);
-    await tester.tap(card);
+    await tester.tap(card('Chorus'));
     await tester.pump();
     expect(player.repeatCurrentSection, isTrue);
     expect(find.text('1회 반복'), findsOneWidget);

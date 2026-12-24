@@ -23,27 +23,22 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
   late Preset draft = widget.preset;
   bool get isNew => widget.repository.getPreset(draft.id) == null;
   late final title = TextEditingController(text: draft.title);
-  late final bpm = TextEditingController(text: draft.bpm.toStringAsFixed(1));
   final form = GlobalKey<FormState>();
 
   @override
   void dispose() {
     title.dispose();
-    bpm.dispose();
     super.dispose();
   }
 
   void update(Preset next) => setState(() => draft = next);
-
-  double? get typedBpm => double.tryParse(bpm.text.replaceAll(',', '.'));
-  bool get valid => typedBpm != null && typedBpm! >= 20 && typedBpm! <= 300;
 
   void save() {
     if (!form.currentState!.validate()) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     final updated = draft.copyWith(
       title: title.text.trim(),
-      bpm: TapTempoCalculator.normalizeBpm(typedBpm!),
+      bpm: TapTempoCalculator.normalizeBpm(draft.bpm),
       createdAt: isNew ? now : draft.createdAt,
       updatedAt: now,
       clearIntroAssetId: true,
@@ -141,49 +136,67 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
     );
   }
 
+  Widget _tempoAndMeter() {
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: StageTheme.surfaceElevated,
+        foregroundColor: StageTheme.text,
+        surfaceTintColor: Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        side: _edge,
+        shape: const RoundedRectangleBorder(borderRadius: _corners),
+      ),
+      onPressed: () async {
+        FocusScope.of(context).unfocus();
+        final value = await MeterSubdivisionSheet.show(context, draft, showTempo: true);
+        if (mounted && value != null) update(value);
+      },
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('빠르기 · 박자 · 세분박', style: _label.copyWith(fontSize: 12)),
+                Wrap(
+                  spacing: 12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      '${draft.bpm.round()} BPM',
+                      style: _value.copyWith(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: StageTheme.accentWhite,
+                      ),
+                    ),
+                    Text(
+                      '${draft.meter} · ${subdivisions[draft.subdivision]}',
+                      style: _button,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          const Icon(Icons.chevron_right, color: StageTheme.mutedText),
+        ],
+      ),
+    );
+  }
+
   Widget _songInfo() {
     return _section('곡 정보', Icons.music_note_outlined, [
       TextFormField(
         controller: title,
         style: _value.copyWith(fontWeight: FontWeight.w700),
-        textInputAction: TextInputAction.next,
+        textInputAction: TextInputAction.done,
         decoration: const InputDecoration(labelText: '곡명'),
         validator: (v) =>
             v == null || v.trim().isEmpty ? '곡명을 입력해 주세요.' : null,
       ),
-      TextFormField(
-        controller: bpm,
-        style: _value.copyWith(
-          fontSize: 28,
-          fontWeight: FontWeight.w800,
-          color: StageTheme.accentWhite,
-        ),
-        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(
-          labelText: '빠르기',
-          suffixText: 'BPM',
-          suffixStyle: _label,
-        ),
-        validator: (_) => valid ? null : '20~300 사이로 입력해 주세요.',
-      ),
-      OutlinedButton(
-        onPressed: () async {
-          final value = await MeterSubdivisionSheet.show(context, draft);
-          if (mounted && value != null) update(value);
-        },
-        child: Row(
-          children: [
-            const Icon(Icons.tune, size: 18, color: StageTheme.mutedText),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                '박자  ${draft.meter}  ·  ${subdivisions[draft.subdivision]}',
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: StageTheme.mutedText),
-          ],
-        ),
-      ),
+      _tempoAndMeter(),
       _picker('클릭 음색', sounds, draft.sound,
           (v) => update(draft.copyWith(sound: v))),
     ]);
@@ -193,7 +206,7 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
     if (!form.currentState!.validate()) return;
     final preset = draft.copyWith(
       title: title.text.trim(),
-      bpm: TapTempoCalculator.normalizeBpm(typedBpm!),
+      bpm: TapTempoCalculator.normalizeBpm(draft.bpm),
     );
     final saved = await Navigator.push<bool>(
       context,
@@ -367,22 +380,8 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
     );
   }
 
-  Widget _opening() {
-    return _section('패드 및 카운트인', Icons.piano_outlined, [
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        activeTrackColor: StageTheme.signalRed,
-        activeThumbColor: StageTheme.background,
-        title: const Text('패드 사용', style: _button),
-        subtitle: Text(draft.padType == 'open_5th' ? '개방 5도' : '패드 음색', style: _label),
-        value: draft.padEnabled,
-        onChanged: (v) => update(draft.copyWith(padEnabled: v)),
-      ),
-      const Text('곡의 키', style: _label),
-      _keyPicker(),
-      _padSustain(),
-      const Divider(height: 1, thickness: 1, color: StageTheme.border),
-      const Text('카운트인', style: _label),
+  Widget _countInSection() {
+    return _section('카운트인', Icons.record_voice_over_outlined, [
       _countIn(),
       _picker('카운트 보이스팩', voicePacks, draft.voicePack,
           (v) => update(draft.copyWith(voicePack: v))),
@@ -397,6 +396,23 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
     ]);
   }
 
+  Widget _padSection() {
+    return _section('패드', Icons.piano_outlined, [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        activeTrackColor: StageTheme.signalRed,
+        activeThumbColor: StageTheme.background,
+        title: const Text('패드 사용', style: _button),
+        subtitle: Text(draft.padType == 'open_5th' ? '개방 5도' : '패드 음색', style: _label),
+        value: draft.padEnabled,
+        onChanged: (v) => update(draft.copyWith(padEnabled: v)),
+      ),
+      const Text('곡의 키', style: _label),
+      _keyPicker(),
+      _padSustain(),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = StageTheme.dark;
@@ -407,18 +423,6 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
           floatingLabelStyle: _label,
           errorStyle: _label.copyWith(color: StageTheme.signalRed, fontSize: 12),
           contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            backgroundColor: StageTheme.surfaceElevated,
-            foregroundColor: StageTheme.text,
-            disabledForegroundColor: StageTheme.disabled,
-            minimumSize: const Size(0, 46),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            textStyle: _button,
-            side: _edge,
-            shape: const RoundedRectangleBorder(borderRadius: _corners),
-          ),
         ),
       ),
       child: Scaffold(
@@ -466,9 +470,11 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
                     children: [
                       _songInfo(),
                       const SizedBox(height: 16),
+                      _countInSection(),
+                      const SizedBox(height: 16),
                       _timeline(),
                       const SizedBox(height: 16),
-                      _opening(),
+                      _padSection(),
                     ],
                   ),
                 ),

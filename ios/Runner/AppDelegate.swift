@@ -146,8 +146,7 @@ private final class ClickerBackgroundPlaybackPlugin {
   }
 
   private func updateNowPlaying(title: String, bpm: Double) {
-    let tempo = String(bpm)
-    let formattedBpm = tempo.hasSuffix(".0") ? String(tempo.dropLast(2)) : tempo
+    let formattedBpm = "\(Int(bpm.rounded()))"
     MPNowPlayingInfoCenter.default().nowPlayingInfo = [
       MPMediaItemPropertyTitle: title,
       MPMediaItemPropertyArtist: "CLICKER · \(formattedBpm) BPM",

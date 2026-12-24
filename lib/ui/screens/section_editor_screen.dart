@@ -123,8 +123,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
         child: Text(
-          '총 ${bars}마디 · 예상 길이 ${seconds ~/ 60}분 ${remainder}초 · '
-          '${preset.bpm.toStringAsFixed(1)} BPM',
+          '총 ${bars}마디 · 예상 길이 ${seconds ~/ 60}분 ${remainder}초 · ${preset.bpm.round()} BPM',
           style: _text,
           textAlign: TextAlign.center,
         ),
@@ -351,7 +350,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
           const SizedBox(height: 20),
           _option(
             '섹션 전환 시 보이스 안내',
-            '카운트인(Ready) 및 전환 직전 마디에 보이스 + 2-3-4(5박 이상 1-2-3-4) 재생',
+            '카운트인 및 전환 직전 마디에 섹션 보이스 + 2-3-4(5박 이상 1-2-3-4) 재생',
             _voiceCue,
             (value) => setState(() => _voiceCue = value),
           ),
