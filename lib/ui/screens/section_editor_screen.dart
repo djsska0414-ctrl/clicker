@@ -30,7 +30,6 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
       section.copyWith(bars: section.bars.clamp(1, 64).toInt()),
   ];
   late bool _voiceCue = widget.preset.sectionVoiceCue;
-  late bool _autoAdvance = widget.preset.autoAdvanceNextSong;
   int _nextId = 0;
 
   static const _text = TextStyle(
@@ -79,7 +78,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
     // 기존 곡은 프리셋 편집 화면에서 작성 중인 다른 설정을 그대로 둔다.
     final preset = (saved ?? widget.preset).copyWith(
       sectionVoiceCue: _voiceCue,
-      autoAdvanceNextSong: _autoAdvance,
+      autoAdvanceNextSong: widget.preset.autoAdvanceNextSong,
       createdAt: saved?.createdAt ?? now,
       updatedAt: now,
     );
@@ -101,7 +100,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
       );
       return;
     }
-    widget.onSaved?.call(sections, _voiceCue, _autoAdvance);
+    widget.onSaved?.call(sections, _voiceCue, preset.autoAdvanceNextSong);
     Navigator.pop(context, true);
   }
 
@@ -131,22 +130,73 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
     );
   }
 
-  Widget _palette() {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final name in sectionTypeOrder)
-          ActionChip(
-            avatar: Center(child: _dot(name)),
-            label: Text('+ $name'),
-            labelStyle: _text.copyWith(fontSize: 14),
-            labelPadding: const EdgeInsets.only(left: 4, right: 2),
-            padding: const EdgeInsets.all(8),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            onPressed: () => _add(name),
+  Future<void> _showSectionPicker() {
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: StageTheme.card,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                child: Text(
+                  '추가할 섹션 선택',
+                  style: _text.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              for (final name in sectionTypeOrder)
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  leading: _dot(name),
+                  minLeadingWidth: 0,
+                  title: Text(name, style: _text),
+                  trailing: Text(
+                    '기본 ${sectionDefaultBarsFor(name)}마디',
+                    style: _muted,
+                  ),
+                  onTap: () {
+                    _add(name);
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+            ],
           ),
-      ],
+        ),
+      ),
+    );
+  }
+
+  Widget _addSectionCard(double cardWidth) {
+    return SizedBox(
+      width: cardWidth,
+      child: Card(
+        color: StageTheme.surfaceElevated,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _showSectionPicker,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 90),
+            child: const Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 4,
+              children: [
+                Icon(Icons.add_rounded, size: 24, color: StageTheme.text),
+                Text('섹션 추가', style: _text),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -291,22 +341,20 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
     );
   }
 
-  Widget _option(
-    String title,
-    String subtitle,
-    bool value,
-    ValueChanged<bool> onChanged,
-  ) {
+  Widget _voiceCueOption() {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: SwitchListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        title: Text(title, style: _text),
-        subtitle: Text(subtitle, style: _muted),
+        title: const Text('섹션 전환 시 보이스 안내', style: _text),
+        subtitle: const Text(
+          '카운트인 및 전환 직전 마디에 섹션 보이스 + 2-3-4(5박 이상 1-2-3-4) 재생',
+          style: _muted,
+        ),
         activeTrackColor: StageTheme.signalRed,
         activeThumbColor: StageTheme.background,
-        value: value,
-        onChanged: onChanged,
+        value: _voiceCue,
+        onChanged: (value) => setState(() => _voiceCue = value),
       ),
     );
   }
@@ -325,42 +373,17 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
         children: [
           _summary(),
           const SizedBox(height: 20),
-          const Text('섹션 추가', style: _text),
-          const SizedBox(height: 10),
-          _palette(),
-          const SizedBox(height: 20),
-          if (_sections.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Text(
-                '위에서 섹션을 선택해 추가하세요.',
-                textAlign: TextAlign.center,
-                style: _muted,
-              ),
-            )
-          else
-            Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (var index = 0; index < _sections.length; index++)
-                  _draggableCard(index, cardWidth),
-              ],
-            ),
-          const SizedBox(height: 20),
-          _option(
-            '섹션 전환 시 보이스 안내',
-            '카운트인 및 전환 직전 마디에 섹션 보이스 + 2-3-4(5박 이상 1-2-3-4) 재생',
-            _voiceCue,
-            (value) => setState(() => _voiceCue = value),
+          Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: [
+              for (var index = 0; index < _sections.length; index++)
+                _draggableCard(index, cardWidth),
+              _addSectionCard(cardWidth),
+            ],
           ),
-          const SizedBox(height: 12),
-          _option(
-            '다음 곡으로 자동 이어가기',
-            '마지막 섹션 종료 시 셋리스트 다음 곡으로 자동 전환',
-            _autoAdvance,
-            (value) => setState(() => _autoAdvance = value),
-          ),
+          const SizedBox(height: 20),
+          _voiceCueOption(),
         ],
       ),
     );

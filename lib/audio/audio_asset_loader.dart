@@ -77,6 +77,12 @@ abstract final class AudioAssetLoader {
       (pcm) => engine.loadCuePcm(readyCueIndex, pcm),
       isCurrent,
     );
+    if (isCurrent != null && !isCurrent()) return;
+    await _load(
+      'section_$pack/$nextSongCueFile.wav',
+      (pcm) => engine.loadCuePcm(nextSongCueIndex, pcm),
+      isCurrent,
+    );
   }
 
   static Future<void> _load(

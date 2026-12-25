@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 
@@ -65,6 +66,7 @@ class PlayerController extends ChangeNotifier {
   int? currentSectionIndex;
   int currentSectionBar = 1;
   int? queuedSectionIndex;
+  int? _cuedJumpSectionIndex;
   bool repeatCurrentSection = false;
   int? _lastSectionBarNumber;
   int? _cueCountdownBar;
@@ -121,10 +123,24 @@ class PlayerController extends ChangeNotifier {
     return total > currentSectionBar ? total - currentSectionBar : 0;
   }
 
+  bool get isQueuedJumpCueBar =>
+      queuedSectionIndex != null && _cuedJumpSectionIndex == queuedSectionIndex;
+
+  int get barsUntilSectionTransition {
+    final active = currentSection;
+    if (active == null) return 0;
+    if (queuedSectionIndex != null) {
+      return current?.sectionVoiceCue == true && !isQueuedJumpCueBar ? 2 : 1;
+    }
+    if (repeatCurrentSection) return 1;
+    return max(1, active.barCount - currentSectionBar + 1);
+  }
+
   void _focusSection(int? position) {
     currentSectionIndex = position;
     currentSectionBar = 1;
     queuedSectionIndex = null;
+    _cuedJumpSectionIndex = null;
     repeatCurrentSection = false;
   }
 
@@ -136,6 +152,7 @@ class PlayerController extends ChangeNotifier {
 
   void tapSectionCard(int index) {
     if (locked || index < 0 || index >= sections.length) return;
+    _cuedJumpSectionIndex = null;
     if (!playing) {
       _focusSection(index);
     } else if (index == currentSectionIndex) {
@@ -158,12 +175,24 @@ class PlayerController extends ChangeNotifier {
     final first = _lastSectionBarNumber == null;
     _lastSectionBarNumber = barNumber;
     final position = currentSectionIndex;
-    final requested = _requestedSectionIndex;
-    if (requested != null && requested < list.length) {
-      _focusSection(requested);
+    final queued = queuedSectionIndex;
+    if (queued != null && queued < list.length) {
+      // 예약한 섹션을 한 마디 동안 안내한 뒤 다음 첫 박에 이동한다.
+      if (current!.sectionVoiceCue && !isQueuedJumpCueBar) {
+        if (position != null &&
+            position < list.length &&
+            currentSectionBar < list[position].barCount) {
+          currentSectionBar++;
+        }
+        _cuedJumpSectionIndex = queued;
+        _triggerSectionCue(list[queued]);
+        _cueCountdownBar = barNumber;
+        return;
+      }
+      _focusSection(queued);
     } else if (position == null || position >= list.length) {
       _focusSection(0);
-    } else if (first) {
+    } else if (first || repeatCurrentSection) {
       _focusSection(position);
     } else if (currentSectionBar < list[position].barCount) {
       currentSectionBar++;
@@ -179,13 +208,20 @@ class PlayerController extends ChangeNotifier {
     }
 
     // 점프한 섹션이 한 마디여도 이 박에서는 다음 목적지만 한 번 안내한다.
-    if (currentSectionBar == list[currentSectionIndex!].barCount &&
+    final activeIndex = currentSectionIndex!;
+    if (currentSectionBar == list[activeIndex].barCount &&
         current!.sectionVoiceCue) {
-      final target = nextSection;
+      final target = list.elementAtOrNull(
+        _requestedSectionIndex ?? activeIndex + 1,
+      );
       if (target != null) {
         _triggerSectionCue(target);
-        _cueCountdownBar = barNumber;
+      } else if (_automaticNextSong != null) {
+        _triggerCueSlot(nextSongCueIndex);
+      } else {
+        return;
       }
+      _cueCountdownBar = barNumber;
     }
   }
 
@@ -203,8 +239,12 @@ class PlayerController extends ChangeNotifier {
   }
 
   void _triggerSectionCue(PresetSection target) {
+    _triggerCueSlot(sectionCueIndexFor(target.label));
+  }
+
+  void _triggerCueSlot(int slot) {
     try {
-      engine.triggerCue(sectionCueIndexFor(target.label));
+      engine.triggerCue(slot);
     } on StateError {
       warning = '섹션 보이스 큐를 재생할 수 없습니다.';
     }
@@ -374,7 +414,9 @@ class PlayerController extends ChangeNotifier {
         final count = nextSections[position].barCount;
         if (currentSectionBar > count) currentSectionBar = count;
         final target = nextSections.indexWhere((s) => s.id == queuedId);
+        final wasCued = isQueuedJumpCueBar;
         queuedSectionIndex = target < 0 ? null : target;
+        _cuedJumpSectionIndex = wasCued ? queuedSectionIndex : null;
       }
     }
     notifyListeners();

@@ -222,7 +222,6 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
     if (updated == null) return;
     update(draft.copyWith(
       sectionVoiceCue: updated.sectionVoiceCue,
-      autoAdvanceNextSong: updated.autoAdvanceNextSong,
       createdAt: updated.createdAt,
     ));
   }
@@ -413,6 +412,23 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
     ]);
   }
 
+  Widget _nextSongSection() {
+    return _section('다음 곡 전환', Icons.skip_next_rounded, [
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        activeTrackColor: StageTheme.signalRed,
+        activeThumbColor: StageTheme.background,
+        title: const Text('다음 곡으로 자동 이어가기', style: _button),
+        subtitle: const Text(
+          '마지막 섹션 종료 시 Next Song 안내 후 다음 곡으로 자동 전환',
+          style: _label,
+        ),
+        value: draft.autoAdvanceNextSong,
+        onChanged: (v) => update(draft.copyWith(autoAdvanceNextSong: v)),
+      ),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = StageTheme.dark;
@@ -475,6 +491,8 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
                       _timeline(),
                       const SizedBox(height: 16),
                       _padSection(),
+                      const SizedBox(height: 16),
+                      _nextSongSection(),
                     ],
                   ),
                 ),

@@ -9,6 +9,7 @@ import 'package:clicker/ui/screens/live_player_screen.dart';
 import 'package:clicker/ui/screens/preset_editor_screen.dart';
 import 'package:clicker/ui/screens/section_editor_screen.dart';
 import 'package:clicker/ui/screens/settings_screen.dart';
+import 'package:clicker/ui/widgets/meter_subdivision_sheet.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -73,7 +74,7 @@ Future<void> _verifyViewports(WidgetTester tester) async {
     expect(find.text('자유 메트로놈'), findsOneWidget, reason: device);
     expect(scroll, findsNothing, reason: device);
     expectSafe(find.text('4/4 · 기본 박'));
-    expectSafe(find.widgetWithText(TextButton, '박자 설정'));
+    expect(find.text('박자 설정'), findsNothing, reason: device);
 
     await tester.tap(find.text('공연 모드'));
     await tester.pump();
@@ -90,7 +91,8 @@ Future<void> _verifyViewports(WidgetTester tester) async {
     for (final label in ['공연 모드', '섹션 편집', '분당 박자 수', ..._tempoButtons, '탭', '재생']) {
       expectSafe(find.text(label));
     }
-    expectSafe(find.widgetWithText(TextButton, '박자 설정'));
+    expectSafe(find.text('6/8 · 기본 박'));
+    expect(find.text('박자 설정'), findsNothing, reason: device);
     for (final (label, icon) in const [
       ('이전 곡', Icons.skip_previous_rounded),
       ('다음 곡', Icons.skip_next_rounded),
@@ -162,6 +164,11 @@ Future<void> _verifyFlow(WidgetTester tester) async {
   final (controller, engine) = await _pumpApp(tester, size, padding);
   expectCall('setKeepScreenOn', {'enabled': true});
   expect(find.text('자유 메트로놈'), findsOneWidget);
+  expect(find.text('박자 설정'), findsNothing);
+  await tap(find.text('4/4 · 기본 박'));
+  expect(find.byType(MeterSubdivisionSheet), findsOneWidget);
+  await tap(find.text('적용'));
+  expect(find.byType(MeterSubdivisionSheet), findsNothing);
   expect(find.text('112.0'), findsOneWidget);
   await tap(find.text('+1'));
   expect(find.text('113.0'), findsOneWidget);
@@ -191,12 +198,16 @@ Future<void> _verifyFlow(WidgetTester tester) async {
   expect(find.byType(SectionEditorScreen), findsOneWidget);
   expect(find.text('섹션 타임라인 편집'), findsOneWidget);
   expect(find.text('저장').hitTestable(), findsOneWidget);
-  expect(find.byType(ActionChip), findsNWidgets(9));
-  for (final name in _sections) {
-    expect(find.widgetWithText(ActionChip, '+ $name'), findsOneWidget);
-  }
+  expect(find.text('+ Intro'), findsNothing);
+  expect(find.text('다음 곡으로 자동 이어가기'), findsNothing);
   for (final name in ['Intro', 'Chorus']) {
-    await tap(find.text('+ $name'));
+    await tap(find.widgetWithText(Card, '섹션 추가'));
+    expect(find.widgetWithText(BottomSheet, '추가할 섹션 선택'), findsOneWidget);
+    for (final label in _sections) {
+      expect(find.widgetWithText(ListTile, label), findsOneWidget);
+    }
+    await tap(find.widgetWithText(ListTile, name));
+    expect(find.text('추가할 섹션 선택'), findsNothing);
     final reduce = find.byTooltip('한 마디 줄이기').last;
     for (var bars = sectionDefaultBarsFor(name); bars > 1; bars--) {
       await tester.tap(reduce);
@@ -246,12 +257,19 @@ Future<void> _verifyFlow(WidgetTester tester) async {
 
   await tap(find.byTooltip('프리셋 편집'));
   expect(find.byType(PresetEditorScreen), findsOneWidget);
-  for (final heading in ['곡 정보', '카운트인', '섹션 타임라인', '패드']) {
+  for (final heading in ['곡 정보', '카운트인', '섹션 타임라인', '패드', '다음 곡 전환']) {
     expect(find.text(heading), findsOneWidget);
   }
   expect(find.text('인트로 음원'), findsNothing);
   expect(find.text('패드 및 카운트인'), findsNothing);
-  await tap(find.byType(BackButton));
+  final advance = find.widgetWithText(SwitchListTile, '다음 곡으로 자동 이어가기');
+  await tester.ensureVisible(advance);
+  await tester.pumpAndSettle();
+  expect(tester.widget<SwitchListTile>(advance).value, isFalse);
+  await tap(advance);
+  await tap(find.text('저장'));
+  expect(controller.current!.autoAdvanceNextSong, isTrue);
+  expect(controller.repository.getPreset(controller.current!.id)!.autoAdvanceNextSong, isTrue);
 
   // 공연 모드에서는 새 프리셋 기본값을 숨기고 무대와 오디오 설정을 보여 준다.
   await tap(find.byTooltip('설정'));

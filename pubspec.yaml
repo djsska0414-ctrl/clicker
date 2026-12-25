@@ -1,7 +1,7 @@
 name: clicker
 description: 무대 연주용 메트로놈과 셋리스트 관리 앱
 publish_to: none
-version: 2.3.1+9
+version: 2.3.2+10
 
 environment:
   sdk: ^3.9.0

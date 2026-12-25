@@ -68,6 +68,10 @@ const sectionTypes = [
 const readyCueIndex = 9;
 const readyCueFile = 'ready';
 
+// 10번 슬롯은 다음 곡으로 자동 이어갈 때 마지막 마디에서 재생하는 Next Song 보이스 큐다.
+const nextSongCueIndex = 10;
+const nextSongCueFile = 'next_song';
+
 String normalizeSectionLabel(String label) {
   final trimmed = label.trim();
   return switch (trimmed.toLowerCase()) {

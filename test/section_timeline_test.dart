@@ -210,7 +210,9 @@ void main() {
     player.stop();
   });
 
-  testWidgets('빈 타임라인에서 섹션 카드의 마디 수와 순서, 곡별 설정을 편집하고 저장한다', (tester) async {
+  testWidgets('빈 카드에서 섹션 선택 시트를 열고 마디 수와 순서, 보이스 안내를 편집하고 저장한다', (
+    tester,
+  ) async {
     final player = _player(InMemoryClickerRepository());
     await _showPlayer(tester, player);
     expect(find.text('섹션 타임라인을 설정해 보세요'), findsOneWidget);
@@ -219,10 +221,13 @@ void main() {
     expect(find.byType(SectionEditorScreen), findsOneWidget);
     expect(find.text('섹션 타임라인 편집'), findsOneWidget);
     expect(find.text('저장'), findsOneWidget);
-    expect(find.text('섹션 추가'), findsOneWidget);
-    for (final label in _labels) {
-      expect(find.widgetWithText(ActionChip, '+ $label'), findsOneWidget);
-    }
+    expect(find.text('+ Intro'), findsNothing);
+    expect(find.text('다음 곡으로 자동 이어가기'), findsNothing);
+    final addCard = find.widgetWithText(Card, '섹션 추가');
+    expect(
+      find.descendant(of: addCard, matching: find.byIcon(Icons.add_rounded)),
+      findsOneWidget,
+    );
 
     Future<void> tapInEditor(Finder target) async {
       await tester.ensureVisible(target);
@@ -247,15 +252,36 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    for (final chip in [
-      '+ Intro',
-      '+ Chorus',
-      '+ Pre',
-      '+ Interlude',
-      '+ Outro',
-      '+ Solo',
+    for (final label in [
+      'Intro',
+      'Chorus',
+      'Pre',
+      'Interlude',
+      'Outro',
+      'Solo',
     ]) {
-      await tapInEditor(find.text(chip));
+      await tapInEditor(addCard);
+      final sheet = find.widgetWithText(BottomSheet, '추가할 섹션 선택');
+      expect(sheet, findsOneWidget);
+      final choices = find.descendant(
+        of: sheet,
+        matching: find.byType(ListTile),
+      );
+      expect(choices, findsNWidgets(_labels.length));
+      for (final (index, name) in _labels.indexed) {
+        final choice = tester.widget<ListTile>(choices.at(index));
+        expect((choice.title as Text).data, name);
+        expect(
+          (choice.trailing as Text).data,
+          '기본 ${sectionDefaultBarsFor(name)}마디',
+        );
+      }
+      await tapInEditor(find.widgetWithText(ListTile, label));
+      expect(sheet, findsNothing);
+      expect(
+        inCard(label, find.text('${sectionDefaultBarsFor(label)}마디')),
+        findsOneWidget,
+      );
     }
     expect(find.byTooltip('섹션 삭제'), findsNWidgets(6));
     expect(find.byTooltip('앞으로 이동'), findsNothing);
@@ -276,9 +302,7 @@ void main() {
     await tapInEditor(inCard('Interlude', find.byTooltip('섹션 삭제')));
     expect(find.widgetWithText(Card, 'Interlude'), findsNothing);
 
-    for (final label in ['섹션 전환 시 보이스 안내', '다음 곡으로 자동 이어가기']) {
-      await tapInEditor(find.widgetWithText(SwitchListTile, label));
-    }
+    await tapInEditor(find.widgetWithText(SwitchListTile, '섹션 전환 시 보이스 안내'));
     await tester.tap(find.text('저장'));
     await tester.pumpAndSettle();
     expect(find.byType(SectionEditorScreen), findsNothing);
@@ -290,7 +314,7 @@ void main() {
       ('Outro', 4),
     ]);
     expect(player.current!.sectionVoiceCue, isFalse);
-    expect(player.current!.autoAdvanceNextSong, isTrue);
+    expect(player.current!.autoAdvanceNextSong, isFalse);
     expect(
       find.descendant(
         of: find.widgetWithText(InkWell, 'Intro'),
@@ -351,7 +375,7 @@ void main() {
     await tester.tap(find.byTooltip('프리셋 편집'));
     await tester.pumpAndSettle();
     expect(find.byType(PresetEditorScreen), findsOneWidget);
-    const titles = ['곡 정보', '카운트인', '섹션 타임라인', '패드'];
+    const titles = ['곡 정보', '카운트인', '섹션 타임라인', '패드', '다음 곡 전환'];
     final cards = find.byType(Card);
     expect(cards, findsNWidgets(titles.length));
     for (final (index, title) in titles.indexed) {
@@ -398,6 +422,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(player.current!.bpm, 124.5);
     expect(find.text('124.5'), findsOneWidget);
+  });
+
+  testWidgets('프리셋 편집 맨 아래에서 자동 이어가기를 켜면 섹션 저장 후에도 다음 곡이 이어진다', (tester) async {
+    final player = _player(InMemoryClickerRepository())
+      ..saveSections('a', _sections([1]));
+    await _showPlayer(tester, player);
+    await tester.tap(find.byTooltip('프리셋 편집'));
+    await tester.pumpAndSettle();
+    final advance = find.widgetWithText(SwitchListTile, '다음 곡으로 자동 이어가기');
+    expect(
+      find.descendant(of: find.byType(Card).last, matching: advance),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(advance);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(advance).value, isFalse);
+    await tester.tap(advance);
+    await tester.pumpAndSettle();
+    expect(tester.widget<SwitchListTile>(advance).value, isTrue);
+    await tester.tap(find.text('저장'));
+    await tester.pumpAndSettle();
+    expect(player.repository.getPreset('a')!.autoAdvanceNextSong, isTrue);
+    expect(player.current!.autoAdvanceNextSong, isTrue);
+
+    await tester.tap(find.text('섹션 편집'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SectionEditorScreen), findsOneWidget);
+    expect(find.text('다음 곡으로 자동 이어가기'), findsNothing);
+    await tester.tap(find.text('저장'));
+    await tester.pumpAndSettle();
+    expect(player.current!.autoAdvanceNextSong, isTrue);
+    await _startLivePlayback(tester);
+    expect(find.text('다음 곡: 두 번째 곡'), findsOneWidget);
+    await tester.pump(_bar);
+    expect(player.current!.id, 'b');
+    expect(player.playing, isTrue);
+    player.stop();
   });
 
   testWidgets('좁은 화면에서도 헤더가 한 줄이고 잠금 중에는 섹션 선택이 바뀌지 않는다', (tester) async {
@@ -461,7 +522,9 @@ void main() {
     });
   }
 
-  testWidgets('재생 중 하단에서 이전 섹션을 예약하면 다음 마디에 Intro 첫 마디로 돌아간다', (tester) async {
+  testWidgets('재생 중 하단에서 이전 섹션을 예약하면 한 마디 안내 후 Intro 첫 마디로 돌아간다', (
+    tester,
+  ) async {
     _setPhoneSize(tester, const Size(360, 800));
     final player = _player(InMemoryClickerRepository())
       ..saveSections('a', _sections([2, 4, 2, 2]));
@@ -478,6 +541,7 @@ void main() {
     await tester.tap(intro.hitTestable());
     await tester.pump();
     expect(player.queuedSectionIndex, 0);
+    expect(find.text('다음: Intro · 2마디 남음'), findsOneWidget);
     expect(
       find.descendant(of: intro, matching: find.text('이동 예약')),
       findsOneWidget,
@@ -486,6 +550,15 @@ void main() {
     expect(player.currentSection!.label, 'Verse');
     expect(player.beat!.beatNumber, 4);
     await tester.pump(_beat);
+    expect(player.currentSection!.label, 'Verse');
+    expect(player.currentSectionBar, 2);
+    expect(player.isQueuedJumpCueBar, isTrue);
+    expect(find.text('다음: Intro · 1마디 남음'), findsOneWidget);
+    expect(
+      find.descendant(of: intro, matching: find.text('이동 예약')),
+      findsOneWidget,
+    );
+    await tester.pump(_bar);
     expect(player.beat!.beatNumber, 1);
     expect(player.currentSection!.label, 'Intro');
     expect(player.currentSectionBar, 1);
@@ -502,7 +575,7 @@ void main() {
     player.stop();
   });
 
-  testWidgets('재생 중 다음 마디에 선택한 섹션으로 점프하고 현재 섹션은 한 번만 반복한다', (tester) async {
+  testWidgets('재생 중 선택한 섹션을 한 마디 안내한 뒤 이동하고 현재 섹션은 한 번만 반복한다', (tester) async {
     const size = Size(360, 800);
     _setPhoneSize(tester, size);
     final player = _player(InMemoryClickerRepository())
@@ -574,10 +647,25 @@ void main() {
       find.descendant(of: card('Chorus'), matching: find.text('이동 예약')),
       findsOneWidget,
     );
-    expect(find.text('다음: Chorus · 1마디 남음'), findsOneWidget);
+    final engine = player.engine as SimulatedAudioEngineAdapter;
+    expect(find.text('다음: Chorus · 2마디 남음'), findsOneWidget);
     await tester.pump(_beat * 3);
     expect(player.currentSectionIndex, 0);
+    expect(engine.triggeredCues, isEmpty);
+    expect(engine.triggeredVoices, isEmpty);
     await tester.pump(_beat);
+    expect(player.beat!.beatNumber, 1);
+    expect(player.currentSectionIndex, 0);
+    expect(player.queuedSectionIndex, 3);
+    expect(find.text('다음: Chorus · 1마디 남음'), findsOneWidget);
+    expect(find.text('2 / 4 마디'), findsOneWidget);
+    expect(engine.triggeredCues, [sectionCueIndexFor('Chorus')]);
+    expect(engine.triggeredVoices, isEmpty);
+    await tester.pump(_beat * 3);
+    expect(engine.triggeredVoices, [2, 3, 4]);
+    expect(player.currentSectionIndex, 0);
+    await tester.pump(_beat);
+    expect(player.beat!.beatNumber, 1);
     expect(player.currentSectionIndex, 3);
     expect(player.currentSectionBar, 1);
     expect(player.queuedSectionIndex, isNull);
@@ -612,9 +700,13 @@ void main() {
     await tester.tap(stop);
     await tester.pumpAndSettle();
     expect(find.byType(GridView), findsNothing);
-    for (final label in ['박자 설정', '섹션 편집', '탭', '재생']) {
+    expect(find.text('박자 설정'), findsNothing);
+    for (final label in ['4/4 · 기본 박', '섹션 편집', '탭', '재생']) {
       expect(find.text(label).hitTestable(), findsOneWidget);
     }
+    await tester.tap(find.text('4/4 · 기본 박'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MeterSubdivisionSheet), findsOneWidget);
   });
 
   for (final advance in [false, true]) {

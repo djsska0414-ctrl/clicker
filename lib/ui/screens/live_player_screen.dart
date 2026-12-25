@@ -807,8 +807,11 @@ class LivePlayerScreen extends StatelessWidget {
         ? null
         : controller.songs.elementAtOrNull(songIndex + 1);
 
-    final started = isMainPlaying && controller.currentSectionIndex != null;
-    final lastBar = started && controller.currentSectionBar == active.barCount;
+    final started = isMainPlaying &&
+        (controller.currentSectionIndex != null || controller.isQueuedJumpCueBar);
+    // 카운트인 중 예약하면 현재 섹션이 정해지기 전에 안내 마디가 시작될 수 있다.
+    final remaining = max(1, controller.barsUntilSectionTransition);
+    final lastBar = started && remaining == 1;
     final String preview;
     if (!started) {
       final start = controller.queuedSectionIndex == null
@@ -818,12 +821,6 @@ class LivePlayerScreen extends StatelessWidget {
           ? '카운트인 · 시작: ${start.label}'
           : '시작: ${start.label} · ${start.barCount}마디';
     } else {
-      // 점프와 반복은 다음 마디에 적용되며, 남은 마디 수에는 현재 마디도 포함한다.
-      final requested = controller.queuedSectionIndex != null ||
-          controller.repeatCurrentSection;
-      final remaining = requested
-          ? 1
-          : max(1, active.barCount - controller.currentSectionBar + 1);
       final target = controller.repeatCurrentSection
           ? active.label
           : nextSection?.label ?? nextSong?.title;
@@ -1326,21 +1323,31 @@ class LivePlayerScreen extends StatelessWidget {
     ],
   );
 
+  String _meterLabel(Preset song) =>
+      '${song.meter} · ${subdivisions[song.subdivision]!}';
+
   Widget _meterText(Preset song) => Text(
-    '${song.meter} · ${subdivisions[song.subdivision]!}',
+    _meterLabel(song),
     style: _label.copyWith(fontSize: 16, color: StageTheme.text),
   );
 
-  Widget _rhythm(BuildContext context, Preset song, {required bool editable}) =>
-      _controlRow([
-        _meterText(song),
-        if (editable)
-          TextButton(
-            style: _editStyle,
-            onPressed: controller.locked ? null : () => _editMeter(context, song),
-            child: const Text('박자 설정'),
-          ),
-      ]);
+  Widget _rhythm(BuildContext context, Preset song, {required bool editable}) {
+    if (!editable) return _meterText(song);
+    return Semantics(
+      label: '박자 설정',
+      value: _meterLabel(song),
+      button: true,
+      enabled: !controller.locked,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: controller.locked ? null : () => _editMeter(context, song),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: ExcludeSemantics(child: _meterText(song)),
+        ),
+      ),
+    );
+  }
 
   Widget _transport(Preset? song, {required bool livePlaying}) {
     final canTap = !livePlaying && song != null && !controller.locked;

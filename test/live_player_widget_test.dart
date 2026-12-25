@@ -99,12 +99,13 @@ void main() {
     expect(controller.current!.countInBars, 1);
   });
 
-  testWidgets('박자 설정 버튼 하나로 박자별 강세와 세분박을 함께 적용한다', (tester) async {
+  testWidgets('박자 표시를 직접 탭해 박자별 강세와 세분박을 함께 적용한다', (tester) async {
     await _pumpApp(tester);
-    expect(find.text('4/4 · 기본 박'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, '박자 설정'), findsOneWidget);
-    await _tapText(tester, '박자 설정');
+    expect(find.text('박자 설정'), findsNothing);
+    expect(find.text('4/4 · 기본 박').hitTestable(), findsOneWidget);
+    await _tapText(tester, '4/4 · 기본 박');
     expect(find.byType(MeterSubdivisionSheet), findsOneWidget);
+    expect(find.text('박자와 세분박'), findsOneWidget);
     expect(find.text('박자별 강세'), findsOneWidget);
     expect(find.text('세분박'), findsOneWidget);
 
@@ -162,6 +163,8 @@ void main() {
     await _pumpPerformanceApp(tester);
     await _tapText(tester, '잠금');
     expect(find.text('잠금 해제'), findsOneWidget);
+    await _tapText(tester, '4/4 · 기본 박');
+    expect(find.byType(MeterSubdivisionSheet), findsNothing);
 
     for (final label in ['-1', '-0.1', '+0.1', '+1']) {
       final button = find.widgetWithText(OutlinedButton, label);
@@ -315,7 +318,8 @@ void main() {
     await tester.pumpAndSettle();
     expectCall('stopService');
     expect(controller.playing, isFalse);
-    expect(find.text('박자 설정').hitTestable(), findsOneWidget);
+    expect(find.text('박자 설정'), findsNothing);
+    expect(find.text('6/8 · 기본 박').hitTestable(), findsOneWidget);
     expect(find.text('탭').hitTestable(), findsOneWidget);
 
     await tester.tap(find.text('재생'));

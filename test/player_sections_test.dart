@@ -66,6 +66,8 @@ void main() {
     expect(defaultBars, [4, 8, 4, 8, 4, 4, 4, 8, 4]);
     expect(cueIndices, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
     expect(readyCueIndex, 9);
+    expect(nextSongCueIndex, 10);
+    expect(nextSongCueFile, 'next_song');
     expect(normalizeSectionLabel('인트로'), 'Intro');
     expect(normalizeSectionLabel('간주'), 'Interlude');
     expect(normalizeSectionLabel('브릿지'), 'Bridge');
@@ -246,7 +248,7 @@ void main() {
     player.stop();
   });
 
-  testWidgets('미리 선택한 섹션에서 시작하고 다음 마디에 점프와 반복을 한 번씩 적용한다', (tester) async {
+  testWidgets('미리 선택한 섹션에서 시작해 한 마디 안내 후 이동하고 현재 섹션을 한 번 반복한다', (tester) async {
     player.saveSections('a', [intro, verse, chorus]);
     player.tapSectionCard(2);
     expect(player.currentSectionBar, 1);
@@ -267,13 +269,22 @@ void main() {
     expect(engine.triggeredCues, isEmpty);
     expect(engine.triggeredVoices, isEmpty);
     await tester.pump(beat);
-    expect(player.currentSectionIndex, 1);
-    expect(player.queuedSectionIndex, isNull);
-    expect(engine.triggeredCues, [3]);
-    expect(engine.triggeredVoices, isEmpty);
+    expect(player.currentSectionIndex, 2);
+    expect(player.queuedSectionIndex, 1);
+    expect(engine.triggeredCues, [sectionCueIndexFor('Verse')]);
     await tester.pump(beat);
     expect(engine.triggeredVoices, [2]);
+
+    // 이동한 벌스가 한 마디이므로 도착한 첫 박에 바로 코러스를 안내한다.
     await tester.pump(beat);
+    expect(player.currentSectionIndex, 1);
+    expect(player.queuedSectionIndex, isNull);
+    expect(engine.triggeredCues, [1, 3]);
+    expect(engine.triggeredVoices, [2]);
+    await tester.pump(beat);
+    expect(engine.triggeredVoices, [2, 2]);
+    await tester.pump(beat);
+    expect(player.currentSectionIndex, 2);
     await tester.pump(bar);
     expect(player.currentSectionBar, 2);
     player.tapSectionCard(0);
@@ -285,12 +296,12 @@ void main() {
     expect(player.repeatCurrentSection, isFalse);
     await tester.pump(bar);
     expect(player.currentSectionBar, 2);
-    expect(engine.triggeredCues, [3]);
-    expect(engine.triggeredVoices, [2]);
+    expect(engine.triggeredCues, [1, 3]);
+    expect(engine.triggeredVoices, [2, 2]);
     player.stop();
   });
 
-  testWidgets('재생 중 이전 섹션을 탭하면 다음 마디 첫 박에 해당 섹션의 1마디로 이동한다', (tester) async {
+  testWidgets('이전 섹션을 예약하면 현재 섹션의 마지막 마디에 안내한 뒤 첫 마디로 돌아간다', (tester) async {
     player.saveSections('a', [intro, verse, chorus]);
     await player.togglePlay();
     await tester.pump();
@@ -308,10 +319,130 @@ void main() {
     expect(player.queuedSectionIndex, 0);
 
     await tester.pump(beat);
+    expect(player.currentSectionIndex, 2);
+    expect(player.currentSectionBar, 3);
+    expect(player.isQueuedJumpCueBar, isTrue);
+    expect(engine.triggeredCues.last, sectionCueIndexFor('Intro'));
+    await tester.pump(beat);
+    expect(player.currentSectionIndex, 2);
+    expect(engine.triggeredVoices, [2, 2, 2]);
+    await tester.pump(beat);
     expect(player.beat!.beatNumber, 1);
     expect(player.currentSectionIndex, 0);
     expect(player.currentSectionBar, 1);
     expect(player.queuedSectionIndex, isNull);
+    player.stop();
+  });
+
+  for (final (numerator, denominator, counts) in const [
+    (4, 4, [2, 3, 4]),
+    (5, 4, [1, 2, 3, 4]),
+    (6, 8, [null, 1, 2, 3, 4]),
+  ]) {
+    testWidgets(
+      '$numerator/$denominator박자에서 예약한 섹션명과 카운트를 한 마디 안내한 뒤 첫 박에 이동한다',
+      (tester) async {
+        final step = denominator == 8 ? beat ~/ 2 : beat;
+        player.setMeter(
+          player.current!.copyWith(
+            numerator: numerator,
+            denominator: denominator,
+          ),
+        );
+        player.saveSections('a', [intro, verse, chorus], sectionVoiceCue: true);
+        await player.togglePlay();
+        await tester.pump();
+        await tester.pump(step);
+        player.tapSectionCard(2);
+        expect(player.barsUntilSectionTransition, 2);
+        await tester.pump(step * (numerator - 2));
+        expect(player.beat!.beatNumber, numerator);
+        expect(engine.triggeredCues, isEmpty);
+        expect(engine.triggeredVoices, isEmpty);
+
+        // 인트로의 마지막 마디에는 원래 다음 섹션인 벌스 대신 코러스만 안내한다.
+        await tester.pump(step);
+        expect(player.beat!.barNumber, 2);
+        expect(player.beat!.beatNumber, 1);
+        expect(player.currentSection?.id, intro.id);
+        expect(player.currentSectionBar, 2);
+        expect(player.isQueuedJumpCueBar, isTrue);
+        expect(player.barsUntilSectionTransition, 1);
+        expect(engine.triggeredCues, [sectionCueIndexFor('Chorus')]);
+        expect(engine.triggeredVoices, isEmpty);
+        final voices = <int>[];
+        for (final count in counts) {
+          await tester.pump(step);
+          if (count != null) voices.add(count);
+          expect(engine.triggeredVoices, voices);
+          expect(player.currentSectionIndex, 0);
+          expect(player.queuedSectionIndex, 2);
+        }
+
+        await tester.pump(step);
+        expect(player.beat!.barNumber, 3);
+        expect(player.beat!.beatNumber, 1);
+        expect(player.currentSection?.id, chorus.id);
+        expect(player.currentSectionBar, 1);
+        expect(player.queuedSectionIndex, isNull);
+        expect(player.isQueuedJumpCueBar, isFalse);
+        expect(engine.triggeredCues, [sectionCueIndexFor('Chorus')]);
+        expect(engine.triggeredVoices, voices);
+        player.stop();
+      },
+    );
+  }
+
+  testWidgets('보이스 안내를 끄면 예약한 섹션으로 다음 마디 첫 박에 바로 이동한다', (tester) async {
+    player.saveSections('a', [intro, verse, chorus], sectionVoiceCue: false);
+    await player.togglePlay();
+    await tester.pump();
+    player.tapSectionCard(2);
+    expect(player.barsUntilSectionTransition, 1);
+    await tester.pump(beat);
+    expect(player.currentSectionIndex, 0);
+    await tester.pump(beat);
+    expect(player.beat!.beatNumber, 1);
+    expect(player.currentSectionIndex, 2);
+    expect(player.currentSectionBar, 1);
+    expect(player.queuedSectionIndex, isNull);
+    expect(engine.triggeredCues, isEmpty);
+    expect(engine.triggeredVoices, isEmpty);
+    player.stop();
+  });
+
+  testWidgets('자동 이어가기 직전 마디에 다음 곡의 첫 섹션명 대신 Next Song과 2, 3, 4를 안내한다', (
+    tester,
+  ) async {
+    player.setMeter(player.current!.copyWith(numerator: 4));
+    player.saveSections('a', [intro], autoAdvanceNextSong: true);
+    player.saveSections('b', [chorus.copyWith(presetId: 'b')]);
+    await player.togglePlay();
+    await tester.pump();
+    await tester.pump(beat * 3);
+    expect(engine.triggeredCues, isEmpty);
+    expect(engine.triggeredVoices, isEmpty);
+
+    await tester.pump(beat);
+    expect(player.currentSectionBar, intro.bars);
+    expect(player.nextSection?.name, 'Chorus');
+    expect(player.beat!.beatNumber, 1);
+    expect(engine.triggeredCues, [nextSongCueIndex]);
+    expect(engine.triggeredVoices, isEmpty);
+    const counts = [2, 3, 4];
+    for (final (index, count) in counts.indexed) {
+      await tester.pump(beat);
+      expect(player.current?.id, 'a');
+      expect(player.beat!.beatNumber, count);
+      expect(engine.triggeredVoices, counts.take(index + 1));
+    }
+    await tester.pump(beat);
+    expect(player.current?.id, 'b');
+    expect(player.currentSection?.name, 'Chorus');
+    expect(player.currentSectionBar, 1);
+    expect(player.beat!.beatNumber, 1);
+    expect(engine.triggeredCues, [nextSongCueIndex]);
+    expect(engine.triggeredVoices, [2, 3, 4]);
     player.stop();
   });
 
