@@ -58,7 +58,7 @@ class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
     super.initState();
     if (widget.showTempo) {
       draft = draft.copyWith(bpm: TapTempoCalculator.normalizeBpm(draft.bpm));
-      _tempoController = TextEditingController(text: '${draft.bpm.round()}');
+      _tempoController = TextEditingController(text: draft.bpm.toStringAsFixed(1));
     }
   }
 
@@ -68,29 +68,21 @@ class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
     super.dispose();
   }
 
-  void _syncTempoField({bool selectAll = false}) {
-    final text = '${draft.bpm.round()}';
-    _tempoController?.value = TextEditingValue(
-      text: text,
-      selection: TextSelection(
-        baseOffset: selectAll ? 0 : text.length,
-        extentOffset: text.length,
-      ),
-    );
+  void _syncTempoField() {
+    _tempoController?.text = draft.bpm.toStringAsFixed(1);
   }
 
   void _onTempoChanged(String text) {
-    final value = int.tryParse(text);
-    if (value == null) return;
-    final bpm = TapTempoCalculator.normalizeBpm(value.toDouble());
-    setState(() => draft = draft.copyWith(bpm: bpm));
-
-    // 120을 입력할 때 1이나 12가 곧바로 20으로 바뀌지 않도록 한다.
-    if (text.length >= 3 && text != '${bpm.round()}') _syncTempoField();
+    final value = double.tryParse(text.replaceAll(',', '.'));
+    if (value == null || value < 20.0 || value > 300.0) return;
+    setState(() {
+      draft = draft.copyWith(bpm: TapTempoCalculator.normalizeBpm(value));
+    });
   }
 
-  Widget _tempoStep(int delta) {
+  Widget _tempoStep(double delta) {
     final next = TapTempoCalculator.normalizeBpm(draft.bpm + delta);
+    final label = delta.toStringAsFixed(delta % 1 == 0 ? 0 : 1);
     return Expanded(
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
@@ -104,7 +96,7 @@ class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
                 setState(() => draft = draft.copyWith(bpm: next));
                 _syncTempoField();
               },
-        child: Text(delta > 0 ? '+$delta' : '$delta'),
+        child: Text(delta > 0 ? '+$label' : label),
       ),
     );
   }
@@ -113,18 +105,23 @@ class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
     return Row(
       spacing: 6,
       children: [
-        _tempoStep(-5),
-        _tempoStep(-1),
+        _tempoStep(-1.0),
+        _tempoStep(-0.1),
         Expanded(
           flex: 2,
           child: Focus(
             canRequestFocus: false,
-            onFocusChange: (focused) => _syncTempoField(selectAll: focused),
+            onFocusChange: (focused) {
+              if (!focused) _syncTempoField();
+            },
             child: TextFormField(
               controller: _tempoController,
-              keyboardType: TextInputType.number,
+              selectAllOnFocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               textInputAction: TextInputAction.done,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+              ],
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 22,
@@ -141,8 +138,8 @@ class _MeterSubdivisionSheetState extends State<MeterSubdivisionSheet> {
             ),
           ),
         ),
-        _tempoStep(1),
-        _tempoStep(5),
+        _tempoStep(0.1),
+        _tempoStep(1.0),
       ],
     );
   }

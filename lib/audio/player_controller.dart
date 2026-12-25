@@ -452,7 +452,7 @@ class PlayerController extends ChangeNotifier {
 
   void adjustBpmByDial(int delta) {
     final song = current;
-    if (song != null) changeBpm(song.bpm + delta);
+    if (song != null) changeBpm((song.bpm.round() + delta).toDouble());
   }
 
   void changeBpm(double bpm) {

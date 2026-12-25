@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:clicker/audio/audio_engine_adapter.dart';
 import 'package:clicker/audio/player_controller.dart';
 import 'package:clicker/data/models.dart';
@@ -13,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _timeline = ['Intro', 'Verse', 'Pre', 'Chorus'];
+const _tempoButtons = ['-1', '-0.1', '+0.1', '+1'];
 const _sections = [..._timeline, 'Bridge', 'Interlude', 'Outro', 'Solo', 'Section'];
 const _iPhone15 = ('iPhone 15', Size(390, 844), FakeViewPadding(top: 59, bottom: 34));
 const _phones = [
@@ -84,7 +87,7 @@ Future<void> _verifyViewports(WidgetTester tester) async {
     expect(tester.takeException(), isNull, reason: device);
     expect(scroll, findsNothing, reason: device);
     expect(controller.sections.map((s) => s.name), _timeline);
-    for (final label in ['공연 모드', '섹션 편집', '분당 박자 수', '-1', '+1', '탭', '재생']) {
+    for (final label in ['공연 모드', '섹션 편집', '분당 박자 수', ..._tempoButtons, '탭', '재생']) {
       expectSafe(find.text(label));
     }
     expectSafe(find.widgetWithText(TextButton, '박자 설정'));
@@ -107,10 +110,10 @@ Future<void> _verifyViewports(WidgetTester tester) async {
     expect(controller.playing, isTrue, reason: device);
     expect(controller.currentSection?.name, 'Intro', reason: device);
     expect(scroll, findsNothing, reason: device);
-    for (final label in ['84', 'BPM', '6/8 · 기본 박', '정지']) {
+    for (final label in ['84.0', 'BPM', '6/8 · 기본 박', '정지']) {
       expectSafe(find.text(label));
     }
-    for (final label in ['분당 박자 수', '-1', '+1', '박자 설정', '탭']) {
+    for (final label in ['분당 박자 수', ..._tempoButtons, '박자 설정', '탭']) {
       expect(find.text(label), findsNothing, reason: device);
     }
 
@@ -159,9 +162,13 @@ Future<void> _verifyFlow(WidgetTester tester) async {
   final (controller, engine) = await _pumpApp(tester, size, padding);
   expectCall('setKeepScreenOn', {'enabled': true});
   expect(find.text('자유 메트로놈'), findsOneWidget);
-  expect(find.text('112'), findsOneWidget);
+  expect(find.text('112.0'), findsOneWidget);
   await tap(find.text('+1'));
-  expect(find.text('113'), findsOneWidget);
+  expect(find.text('113.0'), findsOneWidget);
+  await tap(find.text('+0.1'));
+  expect(find.text('113.1'), findsOneWidget);
+  await tap(find.text('-0.1'));
+  expect(find.text('113.0'), findsOneWidget);
 
   // 두 번 탭해 한 박을 500밀리초로 맞춘 뒤 새 곡으로 저장한다.
   const beat = Duration(milliseconds: 500);
@@ -169,7 +176,7 @@ Future<void> _verifyFlow(WidgetTester tester) async {
   await tester.tap(find.text('탭'));
   await tester.pump(beat);
   await tap(find.text('탭'));
-  expect(find.text('120'), findsOneWidget);
+  expect(find.text('120.0'), findsOneWidget);
   await tap(find.text('공연 모드에 저장'));
   await tester.enterText(find.byType(TextFormField), title);
   await tap(find.text('저장'));
@@ -265,6 +272,36 @@ Future<void> _verifyFlow(WidgetTester tester) async {
 }
 
 void main() {
+  test('iOS 잠금 화면은 BPM이 정수일 때만 끝의 .0을 생략한다', () {
+    final delegate = File('ios/Runner/AppDelegate.swift').readAsStringSync();
+    expect(delegate, contains('let tempo = String(bpm)'));
+    expect(
+      delegate,
+      contains('tempo.hasSuffix(".0") ? String(tempo.dropLast(2)) : tempo'),
+    );
+    expect(delegate, contains(r'\(formattedBpm) BPM'));
+  });
+
+  test('Android는 앱에 다시 진입할 때 기존 작업과 공용 플러터 엔진을 재사용한다', () {
+    const android = 'android/app/src/main';
+    const kotlin = '$android/kotlin/com/clicker/clicker';
+    final manifest = File('$android/AndroidManifest.xml').readAsStringSync();
+    expect(manifest, contains('android:name=".ClickerApplication"'));
+    expect(manifest, contains('android:launchMode="singleTask"'));
+    expect(manifest, isNot(contains('android:taskAffinity=""')));
+
+    final app = File('$kotlin/ClickerApplication.kt').readAsStringSync();
+    const cache = 'FlutterEngineCache.getInstance()';
+    expect(app, contains('if ($cache.get(SHARED_ENGINE_ID) != null) return'));
+    expect(app, contains('$cache.put(SHARED_ENGINE_ID, engine)'));
+    final activity = File('$kotlin/MainActivity.kt').readAsStringSync();
+    expect(
+      activity,
+      contains('getCachedEngineId(): String = ClickerApplication.SHARED_ENGINE_ID'),
+    );
+    expect(activity, contains('shouldDestroyEngineWithHost(): Boolean = false'));
+  });
+
   testWidgets('아이폰 세 기종에서 기본 모드와 공연 모드가 안전 영역에 들어온다', _onIos(_verifyViewports));
   testWidgets('iOS에서 곡 저장, 섹션 편집, 음성 안내, 잠금 화면 정지와 설정을 확인한다', _onIos(_verifyFlow));
 }

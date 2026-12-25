@@ -89,6 +89,20 @@ void main() {
     expect(edited.toMap()['auto_advance_next_song'], 1);
   });
 
+  test('소수 첫째 자리까지 BPM을 저장하고 다이얼은 반올림한 값에서 1씩 조절한다', () {
+    player.changeBpm(120.46);
+    expect(player.current!.bpm, 120.5);
+    expect(repo.getPreset('a')!.bpm, 120.5);
+    player.adjustBpmByDial(1);
+    expect(player.current!.bpm, 122.0);
+
+    player.changeBpm(120.44);
+    expect(player.current!.bpm, 120.4);
+    player.adjustBpmByDial(-1);
+    expect(player.current!.bpm, 119.0);
+    expect(repo.getPreset('a')!.bpm, 119.0);
+  });
+
   test('곡별로 순서를 다시 매기고 잘못된 목록을 저장해도 기존 구성을 보존한다', () {
     player.saveSections('a', [intro, verse], sectionVoiceCue: false);
     player.saveSections('a', [chorus, intro], autoAdvanceNextSong: true);
@@ -273,6 +287,31 @@ void main() {
     expect(player.currentSectionBar, 2);
     expect(engine.triggeredCues, [3]);
     expect(engine.triggeredVoices, [2]);
+    player.stop();
+  });
+
+  testWidgets('재생 중 이전 섹션을 탭하면 다음 마디 첫 박에 해당 섹션의 1마디로 이동한다', (tester) async {
+    player.saveSections('a', [intro, verse, chorus]);
+    await player.togglePlay();
+    await tester.pump();
+    await tester.pump(bar * (intro.bars + verse.bars + 1));
+    expect(player.currentSectionIndex, 2);
+    expect(player.currentSectionBar, 2);
+
+    player.tapSectionCard(0);
+    expect(player.queuedSectionIndex, 0);
+    expect(player.currentSectionIndex, 2);
+    await tester.pump(beat);
+    expect(player.beat!.beatNumber, 2);
+    expect(player.currentSectionIndex, 2);
+    expect(player.currentSectionBar, 2);
+    expect(player.queuedSectionIndex, 0);
+
+    await tester.pump(beat);
+    expect(player.beat!.beatNumber, 1);
+    expect(player.currentSectionIndex, 0);
+    expect(player.currentSectionBar, 1);
+    expect(player.queuedSectionIndex, isNull);
     player.stop();
   });
 

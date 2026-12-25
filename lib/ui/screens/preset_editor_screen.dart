@@ -163,7 +163,7 @@ class _PresetEditorScreenState extends State<PresetEditorScreen> {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      '${draft.bpm.round()} BPM',
+                      '${draft.bpm.toStringAsFixed(1)} BPM',
                       style: _value.copyWith(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,

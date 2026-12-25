@@ -1,5 +1,14 @@
 # Clicker 프로젝트 QA 검증 및 에러 리포트
 
+## v2.3.1 변경 요약 (빌드 9)
+
+- 탭 템포와 BPM 표시 정밀도를 0.1 BPM으로 복원했다. 다이얼은 현재 값을 반올림한 뒤 한 칸에 1 BPM씩 조절한다.
+- 재생 중 이전 섹션을 탭하면 다음 마디 첫 박에 해당 섹션의 첫 마디로 이동하는지 검증하는 테스트를 추가했다.
+- **ERR-11 해결 · Android 유령 메트로놈과 앱 중복 실행** — 재생 중 앱을 닫고 다시 열면 앱이 두 개 실행되고 이전 메트로놈 소리가 계속 들렸다. `ClickerApplication`에서 공용 `FlutterEngine`을 유지하고 `singleTask`로 기존 화면을 재사용하도록 했다. C++에서도 라이브 엔진의 중복 재생을 차단했다.
+- `flutter analyze --no-pub`에서 문제가 발견되지 않았으며, 탭 템포·섹션 재생·플랫폼 검증 테스트 26건이 모두 통과했다.
+
+## v2.3.0 검증 기록
+
 - **작성 일시**: 2026-12-25
 - **버전**: `v2.3.0` (Android & iOS 공통: 정수 BPM 전용 + 첫 섹션 카운트인 보이스 + 공연모드 재생 포커스 UI/동적 1~2줄 스크롤 섹션 + 하향 4개 스크롤 셋리스트 드롭다운 + 프리셋 편집 컴팩트 개편 + 모드별 설정 분기)
 - **기준 기획서**: [개발요구문서 v1.3 (Google Docs)](https://docs.google.com/document/d/1K8z3d40AaZ2i9990e7SUkpb7kvw0j4ZUSYSMt0QIDV4/edit?tab=t.0) / [SPEC_DB_AND_AUDIO_ENGINE.md](./SPEC_DB_AND_AUDIO_ENGINE.md)

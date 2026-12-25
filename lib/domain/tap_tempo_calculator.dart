@@ -50,5 +50,5 @@ class TapTempoCalculator {
 
   /// 탭 간격 제한과 별개로 직접 입력 및 배속 변환에도 같은 범위를 적용한다.
   static double normalizeBpm(double bpm) =>
-      bpm.clamp(20.0, 300.0).roundToDouble();
+      (bpm.clamp(20.0, 300.0) * 10).round() / 10;
 }

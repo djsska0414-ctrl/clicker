@@ -3,13 +3,20 @@
 #include "intro_analyzer.h"
 
 #include <cmath>
+#include <memory>
+#include <mutex>
 
 struct ClickerEngine {
-    explicit ClickerEngine(const ClickerEngineConfig& config) : engine(config) {}
+    explicit ClickerEngine(const ClickerEngineConfig& config)
+        : engine(config), live(config.use_offline_backend == 0) {}
     clicker::AudioEngine engine;
+    const bool live;
 };
 
 namespace {
+std::mutex g_live_engine_mutex;
+ClickerEngine* g_active_live_engine = nullptr;
+
 // 메모리 할당과 백엔드 초기화에서 발생한 예외가 C 경계를 넘지 않게 한다.
 template <typename F>
 int32_t guarded(F operation) noexcept {
@@ -19,6 +26,17 @@ int32_t guarded(F operation) noexcept {
 
 bool flag(int32_t x) { return x == 0 || x == 1; }
 bool gain(float x) { return x >= 0 && x <= 1; }
+
+int32_t startEngine(ClickerEngineHandle h, bool preview) {
+    if (!h) return CLICKER_INVALID_ARGUMENT;
+    return guarded([&]() -> int32_t {
+        if (!h->live) return h->engine.start(preview);
+        // 엔진 교체 후 이전 세션의 재생이나 미리듣기 요청이 뒤늦게 도착할 수 있다.
+        std::lock_guard<std::mutex> lock(g_live_engine_mutex);
+        if (h != g_active_live_engine) return CLICKER_INVALID_STATE;
+        return h->engine.start(preview);
+    });
+}
 }
 
 extern "C" {
@@ -27,19 +45,36 @@ ClickerEngineHandle clicker_engine_create(const ClickerEngineConfig* config) {
     const auto& c = config ? *config : defaults;
     if (c.sample_rate < 8000 || c.sample_rate > 192000 || c.frames_per_burst < 1 ||
         c.frames_per_burst > 65536 || !flag(c.use_offline_backend)) return nullptr;
-    try { return new ClickerEngine(c); }
-    catch (...) { return nullptr; }
+    try {
+        auto handle = std::make_unique<ClickerEngine>(c);
+        if (handle->live) {
+            std::lock_guard<std::mutex> lock(g_live_engine_mutex);
+            if (g_active_live_engine) g_active_live_engine->engine.stop();
+            g_active_live_engine = handle.get();
+        }
+        return handle.release();
+    } catch (...) { return nullptr; }
 }
 
-void clicker_engine_destroy(ClickerEngineHandle h) { delete h; }
+void clicker_engine_destroy(ClickerEngineHandle h) {
+    if (h && h->live) {
+        std::lock_guard<std::mutex> lock(g_live_engine_mutex);
+        if (h == g_active_live_engine) {
+            h->engine.stop();
+            g_active_live_engine = nullptr;
+        }
+    }
+    delete h;
+}
 
 int32_t clicker_engine_start(ClickerEngineHandle h) {
-    if (!h) return CLICKER_INVALID_ARGUMENT;
-    return guarded([&] { return h->engine.start(false); });
+    return startEngine(h, false);
 }
 
 int32_t clicker_engine_stop(ClickerEngineHandle h) {
     if (!h) return CLICKER_INVALID_ARGUMENT;
+    std::unique_lock<std::mutex> lock(g_live_engine_mutex, std::defer_lock);
+    if (h->live) lock.lock();
     h->engine.stop();
     return CLICKER_OK;
 }
@@ -144,8 +179,7 @@ int32_t clicker_engine_clear_intro(ClickerEngineHandle h) {
 }
 
 int32_t clicker_engine_preview_intro_transition(ClickerEngineHandle h) {
-    if (!h) return CLICKER_INVALID_ARGUMENT;
-    return guarded([&] { return h->engine.previewIntroTransition(); });
+    return startEngine(h, true);
 }
 
 int32_t clicker_engine_load_click_pcm(ClickerEngineHandle h, int32_t accent,

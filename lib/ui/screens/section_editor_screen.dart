@@ -123,7 +123,7 @@ class _SectionEditorScreenState extends State<SectionEditorScreen> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
         child: Text(
-          '총 ${bars}마디 · 예상 길이 ${seconds ~/ 60}분 ${remainder}초 · ${preset.bpm.round()} BPM',
+          '총 ${bars}마디 · 예상 길이 ${seconds ~/ 60}분 ${remainder}초 · ${preset.bpm.toStringAsFixed(1)} BPM',
           style: _text,
           textAlign: TextAlign.center,
         ),

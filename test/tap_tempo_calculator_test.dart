@@ -37,9 +37,14 @@ void main() {
     expect(after(500), isNull);
   });
 
-  test('분당 박자 수를 가장 가까운 정수로 반올림한다', () {
-    expect(TapTempoCalculator.normalizeBpm(120.4), 120.0);
-    expect(TapTempoCalculator.normalizeBpm(120.6), 121.0);
+  test('분당 박자 수를 소수 첫째 자리까지 반올림한다', () {
+    expect(TapTempoCalculator.normalizeBpm(120.44), 120.4);
+    expect(TapTempoCalculator.normalizeBpm(120.46), 120.5);
+  });
+
+  test('평균 탭 간격으로 계산한 빠르기를 0.1 BPM 단위로 표시한다', () {
+    expect(after(487), 123.2);
+    expect(after(486), 123.3);
   });
 
   test('분당 박자 수를 20에서 300 사이로 제한한다', () {

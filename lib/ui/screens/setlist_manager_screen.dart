@@ -102,7 +102,7 @@ class _SetlistManagerScreenState extends State<SetlistManagerScreen> {
 
   Widget _songCard(Preset song, int index) {
     final active = song.id == widget.selected?.id;
-    final tempo = '${song.bpm.round()}';
+    final tempo = song.bpm.toStringAsFixed(song.bpm % 1 == 0 ? 0 : 1);
     return Card(
       key: ValueKey(song.id),
       margin: const EdgeInsets.only(bottom: 10),
