@@ -35,7 +35,7 @@ jobs:
           ./native/audio_engine/build-mac/clicker_engine_tests
 
       - name: CocoaPods 로컬 오디오 엔진 Pod 검증
-        run: cd ios && pod install --repo-update
+        run: cd ios && pod install
 
       - name: iPhone 시뮬레이터용 앱 빌드 및 실행 검증
         shell: bash
