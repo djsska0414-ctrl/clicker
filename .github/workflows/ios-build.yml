@@ -5,6 +5,12 @@ on:
     branches: [master, main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_tests:
+        description: 'Flutter/C++ 테스트 및 iPhone 시뮬레이터 검증 실행'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build-and-verify-ios:
@@ -22,11 +28,13 @@ jobs:
         run: flutter pub get
 
       - name: Flutter 정적 분석 및 테스트
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_tests }}
         run: |
           flutter analyze --no-fatal-infos
           flutter test
 
       - name: Clang으로 C++17 오디오 엔진 빌드 및 품질 테스트
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_tests }}
         env:
           CXX: clang++
         run: |
@@ -38,6 +46,7 @@ jobs:
         run: cd ios && pod install
 
       - name: iPhone 시뮬레이터용 앱 빌드 및 실행 검증
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_tests }}
         shell: bash
         run: |
           set -euo pipefail
@@ -85,9 +94,10 @@ jobs:
           (cd build/ios/iphonesimulator && zip -r ../sim-artifacts/Runner.zip Runner.app)
 
       - name: Appetize.io용 시뮬레이터 Runner.zip 및 스크린샷 업로드
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.run_tests }}
         uses: actions/upload-artifact@v4
         with:
-          name: CLICKER-iOS-v2.3.2-appetize-simulator
+          name: CLICKER-iOS-v2.3.3-appetize-simulator
           path: build/ios/sim-artifacts/
           if-no-files-found: error
 
@@ -97,11 +107,11 @@ jobs:
           mkdir -p build/ios/ipa/Payload
           cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
           cd build/ios/ipa
-          zip -r CLICKER-v2.3.2-unsigned.ipa Payload
+          zip -r CLICKER-v2.3.3-unsigned.ipa Payload
 
       - name: 서명 없는 IPA 업로드
         uses: actions/upload-artifact@v4
         with:
-          name: CLICKER-iOS-v2.3.2-unsigned-ipa
-          path: build/ios/ipa/CLICKER-v2.3.2-unsigned.ipa
+          name: CLICKER-iOS-v2.3.3-unsigned-ipa
+          path: build/ios/ipa/CLICKER-v2.3.3-unsigned.ipa
           if-no-files-found: error

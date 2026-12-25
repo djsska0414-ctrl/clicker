@@ -7,8 +7,8 @@ import 'audio_engine_adapter.dart';
 import 'wav_audio.dart';
 
 abstract final class AudioAssetLoader {
-  // 클릭 슬롯 번호는 화면의 강세 값과 다르다. 마지막 슬롯은 세분박 전용이다.
-  static const _clickSlots = ['weak', 'medium', 'strong', 'sub'];
+  // 기존 세분박 슬롯에도 강박 음원을 넣어 별도의 고음 클릭이 섞이지 않게 한다.
+  static const _clickSlots = ['weak', 'medium', 'strong', 'strong'];
 
   static Future<void> loadClickSound(
     AudioEngineAdapter engine,

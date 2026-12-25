@@ -450,8 +450,10 @@ void subdivisionsAndQueue() {
     require(clicker_engine_set_bpm(h, std::numeric_limits<double>::quiet_NaN()) == CLICKER_INVALID_ARGUMENT,
           "invalid tempo");
     check(clicker_engine_set_volumes(h, 0, 1, 0, 0, 0));
-    const float marker = 0.6f;
-    check(clicker_engine_load_click_pcm(h, 3, &marker, 1));
+    constexpr float markers[] = {0.2f, 0.4f, 0.6f};
+    for (int slot = 0; slot < 3; ++slot)
+        check(clicker_engine_load_click_pcm(h, slot, &markers[slot], 1));
+    constexpr int accents[] = {2, 0, 1, 0};
     constexpr int intervals[] = {0, 12000, 6000, 8000, 18000};
     for (int type = 0; type < 5; ++type) {
         check(clicker_engine_set_subdivision(h, type));
@@ -459,10 +461,29 @@ void subdivisionsAndQueue() {
         const auto pcm = capture(h, rate * 2);
         for (int i = 0; i < rate * 2; ++i) {
             const bool sub = type && i % intervals[type] == 0 && i % 24000 != 0;
-            require(pcm[2 * i] == (sub ? marker : 0), "subdivision grid");
+            const float expected = sub ? markers[accents[i / 24000]] : 0;
+            require(pcm[2 * i] == expected && pcm[2 * i + 1] == expected, "세분박 위치 또는 강세 오류");
         }
         check(clicker_engine_stop(h));
     }
+
+    // 본박의 3/4 지점에서 분모를 바꾸면 새 박 길이의 1/4 뒤에 다음 본박이 온다.
+    check(clicker_engine_set_volumes(h, 1, 0.5f, 0, 0, 0));
+    check(clicker_engine_set_subdivision(h, 1));
+    check(clicker_engine_start(h));
+    capture(h, 18000);
+    auto checkChange = [&](int numerator, int denominator, int beatFrames, float marker) {
+        check(clicker_engine_set_time_signature(h, numerator, denominator, nullptr, 0));
+        const auto pcm = capture(h, beatFrames);
+        for (int i = 0; i < beatFrames; ++i) {
+            const float expected = i == beatFrames / 4 ? marker :
+                                   i == 3 * beatFrames / 4 ? marker * 0.5f : 0;
+            require(pcm[2 * i] == expected && pcm[2 * i + 1] == expected, "분모 변경 후 세분박 정렬 오류");
+        }
+    };
+    checkChange(6, 8, 12000, markers[0]);
+    checkChange(2, 2, 48000, markers[2]);
+    check(clicker_engine_stop(h));
     std::puts("subdivision grids=5 SPSC transfers=100000 OK");
 }
 

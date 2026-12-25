@@ -1235,27 +1235,41 @@ class LivePlayerScreen extends StatelessWidget {
     );
   }
 
-  Widget _tempo(Preset song) => _TempoDial(
-    controller: controller,
-    child: SizedBox(
-      width: double.infinity,
-      child: FittedBox(
-        fit: BoxFit.contain,
-        child: Text(
-          song.bpm.toStringAsFixed(1),
-          style: const TextStyle(
-            fontFamily: 'Pretendard',
-            fontFeatures: [FontFeature.tabularFigures()],
-            color: StageTheme.accentWhite,
-            fontSize: 144,
-            height: 1.05,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -5,
+  Widget _tempo(Preset song) {
+    const style = TextStyle(
+      fontFamily: 'Pretendard',
+      fontFeatures: [FontFeature.tabularFigures()],
+      color: StageTheme.accentWhite,
+      fontSize: 144,
+      height: 1.05,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -5,
+    );
+    return _TempoDial(
+      controller: controller,
+      child: SizedBox(
+        width: double.infinity,
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              const ExcludeSemantics(
+                child: Visibility(
+                  visible: false,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: Text('000.0', style: style),
+                ),
+              ),
+              Text(song.bpm.toStringAsFixed(1), style: style),
+            ],
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _compactTempo(BuildContext context, Preset song) => _controlRow([
     _TempoDial(

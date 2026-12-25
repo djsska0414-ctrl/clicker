@@ -100,6 +100,7 @@ private:
     int64_t cursor_ = 0, previewStart_ = 0, previewEnd_ = forever;
     double nextBeat_ = 0, nextSub_ = 0;
     int32_t bar_ = 1, beat_ = 1, countBars_ = 0;
+    int32_t lastBeatAccent_ = 2;
     bool regular_ = false;
     int64_t regularBeats_ = 0;
     Ramp padGain_, padKeyMix_;

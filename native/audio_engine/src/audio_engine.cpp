@@ -303,6 +303,7 @@ int32_t AudioEngine::start(bool preview) {
     nextBeat_ = hasIntro ? intro_.entry : 0;
     nextSub_ = nextBeat_;
     beat_ = bar_ = 1;
+    lastBeatAccent_ = current_.accents[0];
     countBars_ = hasIntro ? 0 : current_.bars;
     regular_ = false;
     regularBeats_ = 0;
@@ -353,8 +354,8 @@ void AudioEngine::applyChanges() noexcept {
     for (int i = 0; i < maxCommands && changes_.pop(update); ++i) {
         if (regular_ || nextBeat_ > intro_.entry) {
             const double now = static_cast<double>(cursor_);
-            const double ratio = current_.bpm / update.bpm;
-            nextBeat_ = now + (nextBeat_ - now) * ratio * current_.denominator / update.denominator;
+            const double ratio = current_.bpm / update.bpm * current_.denominator / update.denominator;
+            nextBeat_ = now + (nextBeat_ - now) * ratio;
             nextSub_ = now + (nextSub_ - now) * ratio;
         }
         if (update.subdivision != current_.subdivision || update.denominator != current_.denominator)
@@ -410,6 +411,7 @@ void AudioEngine::onBeat() noexcept {
         ++regularBeats_;
     }
     const auto accent = current_.accents[beat_ - 1];
+    lastBeatAccent_ = accent;
     if (counting) {
         if (countBars_ == 1 && current_.countInSectionCue >= 0 &&
             current_.countInSectionCue < static_cast<int32_t>(cues_.size())) {
@@ -509,19 +511,21 @@ void AudioEngine::render(float* out, int32_t frames) noexcept {
         return;
     }
     applyChanges();
+    const double beatScale = current_.denominator / 4.0;
+    const double division = subdivisions[current_.subdivision];
     const int64_t end = cursor_ + frames;
     const int64_t until = std::min(end, previewEnd_);
     while (cursor_ < until) {
         // 반올림은 현재 버퍼 내의 오프셋을 구할 때만 적용하고 누적 위치는 실수로 유지한다.
         const int64_t beatOffset = std::llround(nextBeat_) - cursor_;
-        const double division = subdivisions[current_.subdivision];
         const int64_t subOffset = regular_ && division > 0 ? std::llround(nextSub_) - cursor_ : forever;
         if (beatOffset <= 0 || subOffset <= 0) {
             const bool mainBeat = beatOffset <= 0;
             if (mainBeat) onBeat();
-            if (regular_ && division > 0 && std::llround(nextSub_) <= cursor_) {
-                if (!mainBeat) trigger(clicks_[3], &Settings::subdiv);
-                nextSub_ += period(division);
+            // 반올림으로 한 프레임 늦어진 세분박도 본박과 겹치면 한 번만 재생한다.
+            if (regular_ && division > 0 && std::llround(nextSub_) <= cursor_ + 1) {
+                if (!mainBeat) trigger(clicks_[lastBeatAccent_], &Settings::subdiv);
+                nextSub_ += period(beatScale * division);
             }
             continue;
         }

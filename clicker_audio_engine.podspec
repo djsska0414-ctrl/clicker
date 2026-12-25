@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name = 'clicker_audio_engine'
-  s.version = '2.3.2'
+  s.version = '2.3.3'
   s.summary = 'CLICKER C++17 Zero-Drift Audio Engine for iOS'
   s.homepage = 'https://example.com/clicker'
   s.license = { :type => 'Proprietary' }
